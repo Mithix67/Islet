@@ -33,5 +33,6 @@ contextBridge.exposeInMainWorld('island', {
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   getVersion: () => ipcRenderer.invoke('app:version'),
-  onUpdateStatus: (callback) => on('update:status', callback)
+  onUpdateStatus: (callback) => on('update:status', callback),
+  reportError: (message) => ipcRenderer.invoke('renderer:error', String(message))
 });

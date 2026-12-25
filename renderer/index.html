@@ -154,36 +154,40 @@
           <!-- Music -->
           <div id="tab-music" class="tab-page" role="tabpanel">
             <div class="music-layout">
-              <div class="music-top">
-                <div id="musicDisc" class="music-disc">
-                  <img id="albumArtImg" alt="" draggable="false">
-                  <div class="disc-hole"></div>
+              <div class="music-grid">
+                <div class="music-left">
+                  <div id="musicDisc" class="music-disc">
+                    <img id="albumArtImg" alt="" draggable="false">
+                    <div class="disc-hole"></div>
+                  </div>
+                  <div id="musicVisualizer" class="music-visualizer" aria-hidden="true"></div>
                 </div>
-                <div class="music-meta">
-                  <div id="musicTitle" class="music-title">Nothing playing</div>
-                  <div id="musicArtist" class="music-artist">Play something on your PC</div>
-                  <div id="musicApp" class="music-app"></div>
+                <div class="music-right">
+                  <div class="music-meta">
+                    <div id="musicTitle" class="music-title">Nothing playing</div>
+                    <div id="musicArtist" class="music-artist">Play something on your PC</div>
+                    <div id="musicApp" class="music-app"></div>
+                  </div>
+                  <div class="music-progress">
+                    <span id="musicElapsed" class="music-time">0:00</span>
+                    <div class="progress-track">
+                      <div id="musicProgressFill" class="progress-fill"></div>
+                    </div>
+                    <span id="musicDuration" class="music-time">0:00</span>
+                  </div>
+                  <div class="music-controls">
+                    <button id="btnPrev" class="media-btn" aria-label="Previous track" title="Previous">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 5h2v14H6zM18 5v14L9 12z"/></svg>
+                    </button>
+                    <button id="btnPlayPause" class="media-btn media-btn-primary" aria-label="Play or pause" title="Play/Pause">
+                      <svg id="iconPlay" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                      <svg id="iconPause" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="display:none"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+                    </button>
+                    <button id="btnNext" class="media-btn" aria-label="Next track" title="Next">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16 5h2v14h-2zM6 5l9 7-9 7z"/></svg>
+                    </button>
+                  </div>
                 </div>
-                <div id="musicVisualizer" class="music-visualizer" aria-hidden="true"></div>
-              </div>
-              <div class="music-progress">
-                <span id="musicElapsed" class="music-time">0:00</span>
-                <div class="progress-track">
-                  <div id="musicProgressFill" class="progress-fill"></div>
-                </div>
-                <span id="musicDuration" class="music-time">0:00</span>
-              </div>
-              <div class="music-controls">
-                <button id="btnPrev" class="media-btn" aria-label="Previous track" title="Previous">
-                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 5h2v14H6zM18 5v14L9 12z"/></svg>
-                </button>
-                <button id="btnPlayPause" class="media-btn media-btn-primary" aria-label="Play or pause" title="Play/Pause">
-                  <svg id="iconPlay" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                  <svg id="iconPause" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:none"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
-                </button>
-                <button id="btnNext" class="media-btn" aria-label="Next track" title="Next">
-                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M16 5h2v14h-2zM6 5l9 7-9 7z"/></svg>
-                </button>
               </div>
             </div>
           </div>

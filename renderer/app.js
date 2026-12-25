@@ -4,6 +4,21 @@
   const api = window.island;
   const HISTORY_MAX = 60;
 
+  function forwardRendererError(message) {
+    try {
+      if (api && api.reportError) api.reportError(message);
+    } catch (_e) {
+      // ignore
+    }
+  }
+
+  window.addEventListener('error', (event) => {
+    forwardRendererError(event.message || 'Unknown renderer error');
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    forwardRendererError(event.reason ? String(event.reason) : 'Unhandled rejection');
+  });
+
   // -------------------- State --------------------
   const state = {
     expanded: false,
@@ -112,6 +127,7 @@
   const albumArtImg = document.getElementById('albumArtImg');
   const musicDisc = document.getElementById('musicDisc');
   const musicVisualizer = document.getElementById('musicVisualizer');
+  const musicRight = document.querySelector('.music-right');
   const volumeIconOn = document.getElementById('volumeIconOn');
   const volumeIconOff = document.getElementById('volumeIconOff');
 
@@ -330,8 +346,13 @@
 
     api.setActiveTab(tabName);
     if (state.expanded) {
-      renderActiveTab();
-      runStaggerForActiveTab();
+      try {
+        renderActiveTab();
+        runStaggerForActiveTab();
+      } catch (err) {
+        const message = err && err.message ? err.message : String(err);
+        showTabError(message);
+      }
     }
   }
 
@@ -691,10 +712,30 @@
     startVisualizerLoop();
   }
 
+  function showTabError(message) {
+    const title = document.getElementById('musicTitle');
+    const artist = document.getElementById('musicArtist');
+    const app = document.getElementById('musicApp');
+    if (title) title.textContent = 'Music error';
+    if (artist) artist.textContent = String(message || 'Unknown error');
+    if (app) app.textContent = '';
+    forwardRendererError(message);
+  }
+
   function renderMedia() {
+    try {
+      renderMediaInner();
+    } catch (err) {
+      const message = err && err.message ? err.message : String(err);
+      showTabError(message);
+    }
+  }
+
+  function renderMediaInner() {
     const m = state.media || { status: 'none' };
     const playing = m.status === 'ok' && Boolean(m.isPlaying);
     const hasTrack = m.status === 'ok' && (m.title || m.artist);
+    toggleClass(musicRight, 'is-empty', !hasTrack);
 
     if (isTabVisible('music')) {
       setAlbumArt(m, hasTrack);
@@ -1646,19 +1687,24 @@
   }
 
   function init() {
-    markStaggerItems();
-    wireEvents();
-    wireIpc();
-    renderBattery();
-    renderMedia();
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    if (!document.hidden) {
-      startClock();
-      startChartTimer();
+    try {
+      markStaggerItems();
+      wireEvents();
+      wireIpc();
+      renderBattery();
+      renderMedia();
+      document.addEventListener('visibilitychange', onVisibilityChange);
+      if (!document.hidden) {
+        startClock();
+        startChartTimer();
+      }
+      loadInitialSettings();
+      setExpanded(false, { openedByHover: false });
+      api.setInteractive(false);
+    } catch (err) {
+      const message = err && err.message ? err.message : String(err);
+      showTabError(message);
     }
-    loadInitialSettings();
-    setExpanded(false, { openedByHover: false });
-    api.setInteractive(false);
   }
 
   if (document.readyState === 'loading') {

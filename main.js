@@ -581,6 +581,11 @@ function setupIpc() {
   ipcMain.handle('app:version', () => {
     return app.getVersion();
   });
+
+  ipcMain.handle('renderer:error', (_event, message) => {
+    logger.log('error', `Renderer error: ${message}`);
+    return { ok: true };
+  });
 }
 
 // -------------------- POLL SCHEDULING --------------------
