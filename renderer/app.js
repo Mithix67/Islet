@@ -184,6 +184,7 @@
   }
 
   function toggleClass(el, className, force) {
+    if (!el || !el.classList) return;
     const has = el.classList.contains(className);
     if (force && !has) el.classList.add(className);
     if (!force && has) el.classList.remove(className);
