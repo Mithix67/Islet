@@ -939,6 +939,15 @@ app.whenReady().then(() => {
       onStatus: (status) => {
         if (status && status.status === 'ready') updateReady = true;
         sendToRenderer('update:status', status);
+        if (tray) {
+          if (status && status.status === 'downloading') {
+            tray.setToolTip(`Island - Downloading ${status.percent || 0}%`);
+          } else if (status && status.status === 'ready') {
+            tray.setToolTip('Island - Update ready');
+          } else {
+            tray.setToolTip('Island');
+          }
+        }
         updateTrayMenu();
       },
       notify: (msg) => {
@@ -951,7 +960,8 @@ app.whenReady().then(() => {
           logger.log('error', `Failed to show notification: ${err.message}`);
         }
       },
-      logger
+      logger,
+      setTrayTooltip: (text) => { if (tray) tray.setToolTip(text); }
     });
   }
 
