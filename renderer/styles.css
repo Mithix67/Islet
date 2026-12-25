@@ -1384,16 +1384,16 @@ input {
 .music-layout {
   display: flex;
   flex-direction: column;
-  height: 200px;
+  height: 220px;
   min-height: 0;
   overflow: hidden;
-  gap: 4px;
-  padding: 2px 4px 4px;
+  gap: 6px;
+  padding: 4px 6px 6px;
 }
 .music-grid {
   display: grid;
-  grid-template-columns: 110px 1fr;
-  gap: 6px;
+  grid-template-columns: 140px 1fr;
+  gap: 10px;
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -1417,8 +1417,8 @@ input {
   overflow: hidden;
 }
 .music-disc {
-  width: 96px;
-  height: 96px;
+  width: 120px;
+  height: 120px;
   flex: 0 0 auto;
   border-radius: 50%;
   position: relative;
@@ -1429,8 +1429,8 @@ input {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   background: #000;
@@ -1442,17 +1442,17 @@ input {
   object-fit: cover;
   display: block;
 }
-.music-visualizer { flex: 0 0 56px; width: 100%; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
-.music-visualizer svg, .music-visualizer canvas { width: 100%; height: 56px; }
+.music-visualizer { flex: 0 0 72px; width: 100%; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.music-visualizer svg, .music-visualizer canvas { width: 100%; height: 72px; }
 .music-meta { min-width: 0; flex: 0 0 auto; }
-.music-title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.music-artist { font-size: 11px; color: #bdbdbd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.music-app { font-size: 10px; color: #777; }
-.music-progress { display: flex; align-items: center; gap: 6px; font-size: 10px; flex: 0 0 auto; }
-.progress-track { flex: 1 1 auto; height: 4px; background: rgba(255,255,255,0.12); border-radius: 2px; overflow: hidden; }
+.music-title { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.music-artist { font-size: 12px; color: #bdbdbd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.music-app { font-size: 11px; color: #777; }
+.music-progress { display: flex; align-items: center; gap: 6px; font-size: 11px; flex: 0 0 auto; }
+.progress-track { flex: 1 1 auto; height: 5px; background: rgba(255,255,255,0.12); border-radius: 2px; overflow: hidden; }
 .progress-fill { height: 100%; background: #7ab7ff; width: 0; }
-.music-controls { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 0 0 auto; }
-.media-btn { background: rgba(255,255,255,0.08); border: none; color: #fff; border-radius: 50%; width: 28px; height: 28px; cursor: pointer; }
+.music-controls { display: flex; align-items: center; justify-content: center; gap: 10px; flex: 0 0 auto; }
+.media-btn { background: rgba(255,255,255,0.08); border: none; color: #fff; border-radius: 50%; width: 32px; height: 32px; cursor: pointer; }
 .media-btn-primary { background: #7ab7ff; color: #000; }
 .eq-bars { display: flex; align-items: flex-end; gap: 2px; height: 32px; }
 .eq-bars span { width: 3px; background: #7ab7ff; }
