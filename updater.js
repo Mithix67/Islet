@@ -27,7 +27,12 @@ function initUpdater({ onStatus: onStatusCb, notify: notifyCb, logger: loggerCb,
 
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
-  autoUpdater.logger = logger;
+  autoUpdater.logger = {
+    info: (m) => logger.log('INFO', String(m)),
+    warn: (m) => logger.log('WARN', String(m)),
+    error: (m) => logger.log('ERROR', String(m)),
+    debug: (m) => logger.log('DEBUG', String(m))
+  };
 
   autoUpdater.on('checking-for-update', () => {
     logger.log('info', 'Updater: checking for update');
