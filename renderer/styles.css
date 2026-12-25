@@ -1480,3 +1480,29 @@ input {
 .music-right.is-empty .music-artist {
   white-space: normal;
 }
+
+.settings-pages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.settings-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.settings-pager {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 2px;
+  border-top: 1px solid rgba(255,255,255,0.08);
+}
+#settingsPageLabel {
+  font-size: 10px;
+  color: #888;
+}

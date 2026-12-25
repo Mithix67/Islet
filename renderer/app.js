@@ -1167,18 +1167,24 @@
     const setVisualizer = document.getElementById('setVisualizer');
     const setAlbumArt = document.getElementById('setAlbumArt');
     const setCompactVisualizer = document.getElementById('setCompactVisualizer');
+    const setExpandedVisualizer = document.getElementById('setExpandedVisualizer');
     const visualizerSource = document.getElementById('visualizerSource');
 
     if (setVisualizer) setVisualizer.value = s.visualizerStyle || 'scales';
     if (setAlbumArt) setAlbumArt.checked = s.showAlbumArt !== false;
     if (setCompactVisualizer) setCompactVisualizer.checked = s.showCompactVisualizer !== false;
+    if (setExpandedVisualizer) setExpandedVisualizer.checked = s.showExpandedVisualizer !== false;
     if (visualizerSource) visualizerSource.textContent = 'Simulated';
+    const vs2 = document.getElementById('visualizerSource2');
+    if (vs2) vs2.textContent = 'Simulated';
 
     const page1 = document.getElementById('settingsPage1');
     const page2 = document.getElementById('settingsPage2');
-    if (page1 && page2) {
+    const page3 = document.getElementById('settingsPage3');
+    if (page1 && page2 && page3) {
       page1.classList.add('active');
       page2.classList.remove('active');
+      page3.classList.remove('active');
     }
 
     if (document.activeElement !== setCity) setTextValue(setCity, s.city || '');
@@ -1233,7 +1239,8 @@
       hotkey: (setHotkey.value.trim() || 'Control+Alt+I'),
       visualizerStyle: (document.getElementById('setVisualizer').value || 'scales'),
       showAlbumArt: Boolean(document.getElementById('setAlbumArt').checked),
-      showCompactVisualizer: Boolean(document.getElementById('setCompactVisualizer').checked)
+      showCompactVisualizer: Boolean(document.getElementById('setCompactVisualizer').checked),
+      showExpandedVisualizer: Boolean(document.getElementById('setExpandedVisualizer').checked)
     };
 
     if (state.settings.isPackaged) {
@@ -1445,20 +1452,21 @@
     const setVisualizer = document.getElementById('setVisualizer');
     const setAlbumArt = document.getElementById('setAlbumArt');
     const setCompactVisualizer = document.getElementById('setCompactVisualizer');
+    const setExpandedVisualizer = document.getElementById('setExpandedVisualizer');
     const btnPrev = document.getElementById('btnPrev');
     const btnNext = document.getElementById('btnNext');
 
     const showSettingsPage = (page) => {
       const p1 = document.getElementById('settingsPage1');
       const p2 = document.getElementById('settingsPage2');
-      if (!p1 || !p2) return;
-      if (page === 1) {
-        p1.classList.add('active');
-        p2.classList.remove('active');
-      } else {
-        p2.classList.add('active');
-        p1.classList.remove('active');
-      }
+      const p3 = document.getElementById('settingsPage3');
+      const label = document.getElementById('settingsPageLabel');
+      if (!p1 || !p2 || !p3) return;
+      const idx = Math.max(1, Math.min(3, page));
+      p1.classList.toggle('active', idx === 1);
+      p2.classList.toggle('active', idx === 2);
+      p3.classList.toggle('active', idx === 3);
+      if (label) label.textContent = `${idx} / 3`;
     };
 
     if (btnPrev) btnPrev.onclick = () => showSettingsPage(1);
@@ -1473,6 +1481,9 @@
     };
     if (setCompactVisualizer) setCompactVisualizer.onchange = () => {
       api.setSettings({ showCompactVisualizer: Boolean(setCompactVisualizer.checked) }).catch(() => {});
+    };
+    if (setExpandedVisualizer) setExpandedVisualizer.onchange = () => {
+      api.setSettings({ showExpandedVisualizer: Boolean(setExpandedVisualizer.checked) }).catch(() => {});
     };
 
     island.addEventListener('pointerenter', onIslandPointerEnter);
