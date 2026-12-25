@@ -24,7 +24,7 @@ let isWindowVisible = false;
 let networkInterfaceName = null;
 
 const WINDOW_WIDTH = 600;
-const WINDOW_HEIGHT = 320;
+const WINDOW_HEIGHT = 420;
 
 let lastStats = { cpu: 0, ram: 0, net: { down: 0, up: 0 }, offline: false };
 let lastBattery = { hasBattery: false, percent: null, isCharging: false };
