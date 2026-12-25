@@ -1468,6 +1468,10 @@ input {
 .compact-thumb { width: 20px; height: 20px; border-radius: 5px; object-fit: cover; flex: 0 0 auto; display: none; }
 .compact-thumb.show { display: block; }
 
+.compact-vis { display: none; align-items: flex-end; gap: 2px; height: 18px; margin-left: 4px; }
+.compact-vis.show { display: inline-flex; }
+.compact-vis i { display: block; width: 2px; background: #7ab7ff; height: 4px; }
+
 .music-right.is-empty {
   justify-content: center;
   text-align: center;

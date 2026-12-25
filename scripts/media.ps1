@@ -42,9 +42,14 @@ function Get-ThumbnailBase64($mediaProps) {
     try { $size = [int]$thumb.Size } catch { $size = -1 }
     if ($size -gt 524288) { return '' }
     $stream = Await ($thumb.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-    $m = $stream.GetType().GetMethod('GetInputStreamAt')
-    $input = $m.Invoke($stream, @([uint32]0))
-    $reader = New-Object Windows.Storage.Streams.DataReader($input)
+    $reader = New-Object Windows.Storage.Streams.DataReader($stream)
+    $len = [uint32]$stream.Size
+    Await ($reader.LoadAsync($len)) ([uint32]) | Out-Null
+    $bytes = New-Object byte[] $len
+    $reader.ReadBytes($bytes)
+    $mime = $stream.ContentType
+    if ([string]::IsNullOrWhiteSpace($mime)) { $mime = 'image/jpeg' }
+    return "data:$mime;base64,$([Convert]::ToBase64String($bytes))"
   } catch {
     try { [Console]::Error.WriteLine("Thumb error: $($_.Exception.Message)") } catch {}
     return ''

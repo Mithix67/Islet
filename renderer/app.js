@@ -127,6 +127,8 @@
   const albumArtImg = document.getElementById('albumArtImg');
   const musicDisc = document.getElementById('musicDisc');
   const musicVisualizer = document.getElementById('musicVisualizer');
+  const compactThumb = document.getElementById('compactThumb');
+  const compactVisualizer = document.getElementById('compactVisualizer');
   const musicRight = document.querySelector('.music-right');
   const volumeIconOn = document.getElementById('volumeIconOn');
   const volumeIconOff = document.getElementById('volumeIconOff');
@@ -750,6 +752,27 @@
 
     toggleClass(compactMusicIcon, 'show', playing);
 
+    const s = state.settings || {};
+    if (compactThumb) {
+      if (playing && s.showAlbumArt !== false && m.thumb) {
+        compactThumb.src = m.thumb;
+        compactThumb.classList.add('show');
+      } else {
+        compactThumb.classList.remove('show');
+      }
+    }
+    if (compactVisualizer) {
+      const want = playing && s.showCompactVisualizer !== false && s.visualizerStyle !== 'off';
+      compactVisualizer.classList.toggle('show', Boolean(want));
+      if (want && compactVisualizer.children.length === 0) {
+        for (let i = 0; i < 6; i++) {
+          const bar = document.createElement('i');
+          bar.style.height = `${4 + (i % 3) * 4}px`;
+          compactVisualizer.appendChild(bar);
+        }
+      }
+    }
+
     if (!isTabVisible('music')) {
       toggleClass(eqBars, 'playing', false);
       return;
@@ -903,7 +926,7 @@
   }
 
   function renderDropdownList(selected) {
-    const devices = getAudioDevices();
+    const devices = getAudioDevices().slice(0, 4);
     const sig = devices.map((d) => `${d.id}|${d.name}|${d.volume}|${d.muted ? 1 : 0}|${d.isDefault ? 1 : 0}`).join('||');
     if (dropdownSig !== sig) {
       dropdownSig = sig;
