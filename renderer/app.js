@@ -593,8 +593,6 @@
           circle.setAttribute('cy', String(r * 10 + 5));
           circle.setAttribute('r', '4');
           circle.setAttribute('class', 'vis-circle');
-          circle.dataset.col = String(c);
-          circle.dataset.row = String(r);
           svg.appendChild(circle);
           visualizerNodes.push({ type: 'circle', el: circle, col: c, row: r });
         }
@@ -610,7 +608,6 @@
         rect.setAttribute('width', '3');
         rect.setAttribute('height', '4');
         rect.setAttribute('class', 'vis-bar');
-        rect.dataset.i = String(i);
         svg.appendChild(rect);
         visualizerNodes.push({ type: 'bar', el: rect, i });
       }
@@ -633,7 +630,6 @@
         circle.setAttribute('cy', '30');
         circle.setAttribute('r', '3');
         circle.setAttribute('class', 'vis-dot');
-        circle.dataset.i = String(i);
         svg.appendChild(circle);
         visualizerNodes.push({ type: 'dot', el: circle, i });
       }
@@ -702,7 +698,12 @@
 
     if (isTabVisible('music')) {
       setAlbumArt(m, hasTrack);
-      if ((state.settings && state.settings.visualizerStyle) !== 'off') renderVisualizer();
+      try {
+        if ((state.settings && state.settings.visualizerStyle) !== 'off') renderVisualizer();
+      } catch (err) {
+        console.error('Visualizer failed:', err);
+        if (musicVisualizer) musicVisualizer.textContent = '';
+      }
     }
 
     toggleClass(compactMusicIcon, 'show', playing);

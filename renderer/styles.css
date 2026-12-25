@@ -1398,7 +1398,7 @@ input {
   border-radius: 50%;
   position: relative;
   overflow: hidden;
-  background: #111;
+  background: linear-gradient(135deg, #333, #111);
 }
 .music-disc .disc-hole {
   position: absolute;
