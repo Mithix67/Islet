@@ -31,7 +31,9 @@ let lastBattery = { hasBattery: false, percent: null, isCharging: false };
 let lastBluetooth = [];
 let lastWeather = { configured: false, city: '', tempC: null, label: '', icon: 'unknown', offline: false };
 let lastMedia = { status: 'none' };
-let lastAudio = { status: 'ok', defaultId: null, devices: [] };
+let lastAudio = { status: 'ok', defaultId: null, devices: [], loading: true };
+let audioCache = { loaded: false, defaultId: null, devices: [], updatedAt: 0 };
+let audioCacheTimer = null;
 let lastQuick = { wifi: null, bluetooth: null, dnd: false, nightLight: null };
 let lastSentStats = null;
 let lastMediaSig = '';
@@ -463,11 +465,17 @@ function setupIpc() {
 
   ipcMain.handle('audio:command', async (_event, payload) => {
     const p = payload && typeof payload === 'object' ? payload : {};
+    if (p.action === 'list') {
+      if (!audioCache.loaded) {
+        await refreshAudioDevices();
+      }
+      lastAudio = { status: 'ok', defaultId: audioCache.defaultId, devices: audioCache.devices };
+      sendToRenderer('audio', lastAudio);
+      return { ok: true, data: lastAudio };
+    }
     let req = null;
 
-    if (p.action === 'list') {
-      req = { action: 'list' };
-    } else if (p.action === 'set-volume') {
+    if (p.action === 'set-volume') {
       const volume = Number(p.volume);
       if (typeof p.deviceId !== 'string' || !p.deviceId || !Number.isFinite(volume)) {
         return { ok: false, data: lastAudio };
@@ -502,11 +510,22 @@ function setupIpc() {
         return { ...d, muted: Boolean(req.muted) };
       });
       lastAudio = { ...lastAudio, devices };
+      audioCache.devices = devices;
+      return { ok: true, data: lastAudio };
+    }
+
+    if (p.action === 'set-default') {
+      refreshAudioDevices().catch(() => {});
+      lastAudio = { ...lastAudio };
+      sendToRenderer('audio', lastAudio);
       return { ok: true, data: lastAudio };
     }
 
     if (res.devices) {
       lastAudio = normalizeAudioPayload(res);
+      audioCache.devices = lastAudio.devices;
+      audioCache.defaultId = lastAudio.defaultId;
+      audioCache.loaded = true;
       sendToRenderer('audio', lastAudio);
       return { ok: true, data: lastAudio };
     }
@@ -594,7 +613,7 @@ function reconfigurePolls() {
   arm('stats', pollStats, isExpandedState ? 3000 : 5000);
 
   if (isExpandedState && activeTab === 'volume') {
-    arm('audio', pollAudio, 5000);
+    scheduleAudioRefresh();
   } else {
     disarm('audio');
   }
@@ -620,11 +639,16 @@ function startAllPolling() {
     logger.log('warn', `Initial weather refresh failed: ${err.message}`);
   });
   arm('weather', refreshWeather, 15 * 60 * 1000);
+  scheduleAudioRefresh();
   reconfigurePolls();
 }
 
 function stopAllPolling() {
   isWindowVisible = false;
+  if (audioCacheTimer) {
+    clearTimeout(audioCacheTimer);
+    audioCacheTimer = null;
+  }
   Object.keys(pollTimers).forEach(disarm);
   mediaPolling = false;
   audioPolling = false;
@@ -876,20 +900,56 @@ function normalizeQuickPayload(data) {
   };
 }
 
+function normalizeAudioDevices(res) {
+  const list = Array.isArray(res.devices) ? res.devices : [];
+  return {
+    defaultId: typeof res.defaultId === 'string' ? res.defaultId : null,
+    devices: list.map((d) => normalizeAudioPayload({ status: 'ok', defaultId: res.defaultId, devices: [d] }).devices[0])
+  };
+}
+
+async function refreshAudioDevices() {
+  try {
+    const res = await workers.request('audio', { action: 'list' });
+    if (res && res.status === 'ok') {
+      const normalized = normalizeAudioDevices(res);
+      audioCache = {
+        loaded: true,
+        defaultId: normalized.defaultId,
+        devices: normalized.devices,
+        updatedAt: Date.now()
+      };
+      lastAudio = { status: 'ok', defaultId: normalized.defaultId, devices: normalized.devices, loading: false };
+      sendToRenderer('audio', lastAudio);
+    } else {
+      audioCache.loaded = true;
+    }
+  } catch (err) {
+    logger.log('warn', `Audio refresh failed: ${err.message}`);
+  }
+}
+
+function scheduleAudioRefresh() {
+  if (audioCacheTimer) clearTimeout(audioCacheTimer);
+  audioCacheTimer = setTimeout(() => {
+    audioCacheTimer = null;
+    refreshAudioDevices().catch(() => {});
+    scheduleAudioRefresh();
+  }, 30000);
+}
+
 async function pollAudio() {
   if (audioPolling) return lastAudio;
   audioPolling = true;
   try {
-    const res = await workers.request('audio', { action: 'list' });
-    if (res && res.status === 'ok' && res.devices) {
-      lastAudio = normalizeAudioPayload(res);
-      sendToRenderer('audio', lastAudio);
+    if (!audioCache.loaded) {
+      await refreshAudioDevices();
     }
+    lastAudio = { status: 'ok', defaultId: audioCache.defaultId, devices: audioCache.devices, loading: false };
+    sendToRenderer('audio', lastAudio);
   } finally {
     audioPolling = false;
-    if (isWindowVisible && isExpandedState && activeTab === 'volume') {
-      arm('audio', pollAudio, 5000);
-    }
+    scheduleAudioRefresh();
   }
 }
 

@@ -81,7 +81,7 @@ class PowerShellWorker {
     try {
       msg = JSON.parse(line);
     } catch (_err) {
-      logger.log('warn', `${this.name} worker returned invalid JSON: ${line.slice(0, 300)}`);
+      logger.log('warn', `${this.name} worker returned invalid JSON: ${line.slice(0, 200)}`);
       return;
     }
     const id = msg && msg.id;

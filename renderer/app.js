@@ -827,7 +827,8 @@
         ? 'Selected output is muted'
         : `${selected.name}${selected.isDefault ? ' · system default' : ''}`);
     } else {
-      setText(volumeDeviceLabel, 'No output device');
+      const loading = !state.audio || state.audio.loading !== false;
+      setText(volumeDeviceLabel, hasDevices ? 'No output device' : (loading ? 'Loading devices...' : 'No output device'));
       volumeSlider.value = '0';
       setText(volumePercent, '--%');
       toggleClass(btnVolumeMute, 'muted', false);
@@ -857,7 +858,7 @@
       const stateEl = item.el.querySelector('.qs-state');
       if (stateEl) {
         if (item.settingsOnly) setText(stateEl, 'Windows settings');
-        else setText(stateEl, value === null ? 'Unknown' : (on ? 'On' : 'Off'));
+        else setText(stateEl, value === null ? 'Unavailable' : (on ? 'On' : 'Off'));
       }
     });
   }
@@ -951,7 +952,7 @@
 
     api.getVersion().then((v) => {
       const footer = document.getElementById('settingsFooter');
-      if (footer) footer.textContent = 'Version ' + v;
+      if (footer) footer.textContent = 'Island v' + v;
     }).catch(() => {});
 
     const btnCheckNow = document.getElementById('btnCheckNow');
@@ -1228,7 +1229,20 @@
       api.mediaCommand(playing ? 'pause' : 'play');
     });
 
-    // Custom output device dropdown
+    // Wheel over the closed device button steps to the previous/next output.
+    volumeDevice.addEventListener('wheel', (e) => {
+      if (dropdownOpen) return;
+      const devices = getAudioDevices();
+      if (devices.length === 0) return;
+      e.preventDefault();
+      const current = getSelectedAudioDevice();
+      let index = devices.findIndex((d) => d.id === (current && current.id));
+      if (index < 0) index = 0;
+      const dir = e.deltaY < 0 ? -1 : 1;
+      const next = (index + dir + devices.length) % devices.length;
+      selectDevice(devices[next].id);
+    }, { passive: false });
+
     volumeDevice.addEventListener('click', (e) => {
       e.stopPropagation();
       dropdownOpen ? closeDropdown() : openDropdown();
