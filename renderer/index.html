@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;">
+  <title>Island</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="root" class="root">
+    <div id="island" class="island compact" aria-label="Island" role="application">
+      <!-- Compact pill -->
+      <div id="compact" class="compact-view">
+        <div class="compact-left">
+          <span class="status-dot" aria-hidden="true"></span>
+        </div>
+        <div class="compact-center">
+          <span id="clockText" class="clock-text">--</span>
+        </div>
+        <div class="compact-right">
+          <span id="compactMusicIcon" class="compact-music-icon" aria-hidden="true" title="Playing">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M9 3v10.56A3.5 3.5 0 1 0 11 17V7h7V3H9z"/></svg>
+          </span>
+          <span id="compactBattery" class="compact-battery">
+            <svg class="battery-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <rect x="2" y="7" width="18" height="10" rx="2" ry="2" fill="none" stroke="currentColor" stroke-width="1.5"/>
+              <rect x="20.5" y="10" width="1.8" height="4" rx="0.7" fill="currentColor"/>
+              <rect id="batteryFillMini" x="4" y="9" width="10" height="6" rx="1" fill="currentColor"/>
+            </svg>
+            <span id="compactBatteryText">--%</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- String lights: wire follows the pill's bottom curve, inset 6px. Bulbs stay inside the radius. -->
+      <div id="stringLights" class="string-lights" aria-hidden="true">
+        <svg viewBox="0 0 260 38" preserveAspectRatio="xMidYMax meet">
+          <path d="M 9.04,27.36 L 10.64,28.96 L 12.50,30.26 L 14.55,31.22 L 16.74,31.80 L 19.00,32.00 L 241.00,32.00 L 243.26,31.80 L 245.45,31.22 L 247.50,30.26 L 249.36,28.96 L 250.96,27.36" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle class="bulb" cx="16.4" cy="31.7" r="2" fill="#ff6b6b" style="animation-delay:0s"/>
+          <circle class="bulb" cx="33.9" cy="32" r="2" fill="#ffd166" style="animation-delay:0.12s"/>
+          <circle class="bulb" cx="51.4" cy="32" r="2" fill="#6ee7a8" style="animation-delay:0.24s"/>
+          <circle class="bulb" cx="68.8" cy="32" r="2" fill="#7ab7ff" style="animation-delay:0.36s"/>
+          <circle class="bulb" cx="86.3" cy="32" r="2" fill="#d29bff" style="animation-delay:0.48s"/>
+          <circle class="bulb" cx="103.8" cy="32" r="2" fill="#ff6b6b" style="animation-delay:0.6s"/>
+          <circle class="bulb" cx="121.3" cy="32" r="2" fill="#ffd166" style="animation-delay:0.72s"/>
+          <circle class="bulb" cx="138.7" cy="32" r="2" fill="#6ee7a8" style="animation-delay:0.84s"/>
+          <circle class="bulb" cx="156.2" cy="32" r="2" fill="#7ab7ff" style="animation-delay:0.96s"/>
+          <circle class="bulb" cx="173.7" cy="32" r="2" fill="#d29bff" style="animation-delay:1.08s"/>
+          <circle class="bulb" cx="191.2" cy="32" r="2" fill="#ff6b6b" style="animation-delay:1.2s"/>
+          <circle class="bulb" cx="208.6" cy="32" r="2" fill="#ffd166" style="animation-delay:1.32s"/>
+          <circle class="bulb" cx="226.1" cy="32" r="2" fill="#6ee7a8" style="animation-delay:1.44s"/>
+          <circle class="bulb" cx="243.6" cy="31.7" r="2" fill="#7ab7ff" style="animation-delay:1.56s"/>
+        </svg>
+      </div>
+
+      <!-- Expanded panel -->
+      <div id="expandedPanel" class="expanded-panel">
+        <div id="panelHeader" class="panel-header">
+          <div class="tabs" role="tablist" aria-label="Island tabs">
+            <button class="tab-btn active" data-tab="home" role="tab" aria-selected="true" aria-label="Home" title="Home">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
+            </button>
+            <button class="tab-btn" data-tab="music" role="tab" aria-selected="false" aria-label="Music" title="Music">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l10-2v13"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/></svg>
+            </button>
+            <button class="tab-btn" data-tab="volume" role="tab" aria-selected="false" aria-label="Volume" title="Volume">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 8.5a5 5 0 0 1 0 7"/><path d="M19.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+            </button>
+            <button class="tab-btn" data-tab="quick" role="tab" aria-selected="false" aria-label="Quick Settings" title="Quick Settings">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2.1-1.6-1.5-2.6-2.4 1a7 7 0 0 0-1.7-1l-.3-2.6h-3l-.3 2.6a7 7 0 0 0-1.7 1l-2.4-1-1.5 2.6L5.1 11A7 7 0 0 0 5 12c0 .3 0 .7.1 1l-2.1 1.6 1.5 2.6 2.4-1c.5.4 1.1.8 1.7 1l.3 2.6h3l.3-2.6c.6-.2 1.2-.6 1.7-1l2.4 1 1.5-2.6L18.9 13c.1-.3.1-.7.1-1z"/></svg>
+            </button>
+            <button class="tab-btn" data-tab="bluetooth" role="tab" aria-selected="false" aria-label="Bluetooth" title="Bluetooth">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></svg>
+            </button>
+            <button class="tab-btn" data-tab="camera" role="tab" aria-selected="false" aria-label="Camera" title="Camera">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3"/></svg>
+            </button>
+            <button class="tab-btn" data-tab="performance" role="tab" aria-selected="false" aria-label="Performance" title="Performance">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19h16"/><rect x="6" y="10" width="3" height="7" rx="1"/><rect x="11" y="6" width="3" height="11" rx="1"/><rect x="16" y="13" width="3" height="4" rx="1"/></svg>
+            </button>
+          </div>
+          <button id="gearBtn" class="gear-btn" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1 1 0 0 0 .2 1.1l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.1-.2 1 1 0 0 0-.6.9V20a2 2 0 0 1-4 0v-.1a1 1 0 0 0-.7-.9 1 1 0 0 0-1.1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0 .2-1.1 1 1 0 0 0-.9-.6H4a2 2 0 0 1 0-4h.1a1 1 0 0 0 .9-.7 1 1 0 0 0-.2-1.1l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.1.2h.1a1 1 0 0 0 .6-.9V4a2 2 0 0 1 4 0v.1a1 1 0 0 0 .6.9 1 1 0 0 0 1.1-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0-.2 1.1v.1a1 1 0 0 0 .9.6H20a2 2 0 0 1 0 4h-.1a1 1 0 0 0-.9.6z"/></svg>
+          </button>
+        </div>
+
+        <div class="panel-content">
+          <!-- Home -->
+          <div id="tab-home" class="tab-page active" role="tabpanel">
+            <div class="home-grid">
+              <div class="card home-card" data-stagger="0">
+                <div class="card-label">Weather</div>
+                <div class="weather-main">
+                  <div id="weatherIcon" class="weather-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>
+                  </div>
+                  <div>
+                    <div id="weatherTemp" class="weather-temp">--</div>
+                    <div id="weatherLabel" class="weather-label"></div>
+                    <button id="weatherSetCityBtn" class="weather-label weather-set-city-btn" type="button">Set your city in Settings</button>
+                  </div>
+                </div>
+                <div class="weather-meta">
+                  <span id="weatherCity" class="weather-city"></span>
+                  <span id="weatherOffline" class="offline-tag">offline</span>
+                </div>
+              </div>
+
+              <div class="card home-card" data-stagger="1">
+                <div class="card-label">Battery</div>
+                <div class="battery-card">
+                  <div class="battery-ring-wrap">
+                    <svg class="battery-ring" viewBox="0 0 36 36">
+                      <path class="ring-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                      <path id="batteryRing" class="ring-fg" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                    </svg>
+                    <div id="batteryRingText" class="battery-ring-text">--</div>
+                  </div>
+                  <div class="battery-info">
+                    <div id="batteryStatusText" class="battery-status-text">Unknown</div>
+                    <div id="batteryChargeText" class="battery-charge-text"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card home-card" data-stagger="2">
+                <div class="card-label">Bluetooth</div>
+                <div class="bt-summary">
+                  <div class="bt-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></svg>
+                  </div>
+                  <div>
+                    <div id="btSummaryName" class="bt-summary-name">No devices</div>
+                    <div id="btSummaryState" class="bt-summary-state">Not connected</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card home-card" data-stagger="3">
+                <div class="card-label">Network</div>
+                <div class="net-stats">
+                  <div class="net-row"><span class="net-arrow down">↓</span><span id="netDown" class="net-value">0 KB/s</span></div>
+                  <div class="net-row"><span class="net-arrow up">↑</span><span id="netUp" class="net-value">0 KB/s</span></div>
+                </div>
+                <svg id="netSpark" class="net-spark" viewBox="0 0 120 30" preserveAspectRatio="none">
+                  <path id="netSparkDown" fill="none" stroke="#5dd6a2" stroke-width="1.5" d=""/>
+                  <path id="netSparkUp" fill="none" stroke="#7ab7ff" stroke-width="1.5" d=""/>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Music -->
+          <div id="tab-music" class="tab-page" role="tabpanel">
+            <div class="music-layout">
+              <div class="music-top">
+                <div class="album-art" aria-hidden="true">
+                  <div class="album-art-inner">
+                    <svg viewBox="0 0 24 24" width="28" height="28" fill="rgba(255,255,255,0.8)"><path d="M9 3v10.56A3.5 3.5 0 1 0 11 17V7h7V3H9z"/></svg>
+                  </div>
+                </div>
+                <div class="music-meta">
+                  <div id="musicTitle" class="music-title">Nothing playing</div>
+                  <div id="musicArtist" class="music-artist">Play something on your PC</div>
+                  <div id="musicApp" class="music-app"></div>
+                </div>
+                <div id="eqBars" class="eq-bars" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span>
+                </div>
+              </div>
+              <div class="music-progress">
+                <span id="musicElapsed" class="music-time">0:00</span>
+                <div class="progress-track">
+                  <div id="musicProgressFill" class="progress-fill"></div>
+                </div>
+                <span id="musicDuration" class="music-time">0:00</span>
+              </div>
+              <div class="music-controls">
+                <button id="btnPrev" class="media-btn" aria-label="Previous track" title="Previous">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 5h2v14H6zM18 5v14L9 12z"/></svg>
+                </button>
+                <button id="btnPlayPause" class="media-btn media-btn-primary" aria-label="Play or pause" title="Play/Pause">
+                  <svg id="iconPlay" viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                  <svg id="iconPause" viewBox="0 0 24 24" width="22" height="22" fill="currentColor" style="display:none"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+                </button>
+                <button id="btnNext" class="media-btn" aria-label="Next track" title="Next">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M16 5h2v14h-2zM6 5l9 7-9 7z"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Volume -->
+          <div id="tab-volume" class="tab-page" role="tabpanel">
+            <div class="volume-layout">
+              <div class="volume-card stagger-item">
+                <span class="settings-label" id="volumeDeviceLabelTitle">Output device</span>
+                <div id="volumeDeviceWrap" class="volume-dropdown">
+                  <button id="volumeDevice" class="volume-select" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="volumeDeviceLabelTitle volumeDeviceLabel">
+                    <span id="volumeDeviceLabel" class="volume-device-label">No output device</span>
+                    <svg class="volume-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+                <div id="volumeEmpty" class="volume-empty">No active output devices found.</div>
+              </div>
+              <div class="volume-card stagger-item">
+                <div class="volume-head">
+                  <span class="settings-label">Device volume</span>
+                  <span id="volumePercent" class="volume-percent">--%</span>
+                </div>
+                <div class="volume-controls">
+                  <button id="btnVolumeMute" class="volume-mute-btn" aria-label="Mute or unmute" title="Mute / Unmute">
+                    <svg id="volumeIconOn" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 8.5a5 5 0 0 1 0 7"/></svg>
+                    <svg id="volumeIconOff" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" style="display:none"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="m17 9 5 6M22 9l-5 6"/></svg>
+                  </button>
+                  <input id="volumeSlider" class="volume-slider" type="range" min="0" max="100" value="0" aria-label="Output volume">
+                </div>
+                <div id="volumeDeviceInfo" class="volume-device-info"></div>
+              </div>
+              <div id="volumeDeviceList" class="volume-dropdown-list" role="listbox" aria-label="Output devices" hidden></div>
+            </div>
+          </div>
+
+          <!-- Quick Settings -->
+          <div id="tab-quick" class="tab-page" role="tabpanel">
+            <div class="quick-grid">
+              <button id="qsWifi" class="qs-tile" aria-label="Wi-Fi toggle" aria-pressed="true">
+                <div class="qs-icon">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12.55a11 11 0 0 1 14 0"/><path d="M8.5 16a6 6 0 0 1 7 0"/><path d="M12 20h.01"/></svg>
+                </div>
+                <div class="qs-label">Wi-Fi</div>
+                <div class="qs-state">On</div>
+              </button>
+              <button id="qsBt" class="qs-tile" aria-label="Bluetooth toggle" aria-pressed="true">
+                <div class="qs-icon">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m7 7 10 10-5 4V3l5 4L7 17"/></svg>
+                </div>
+                <div class="qs-label">Bluetooth</div>
+                <div class="qs-state">On</div>
+              </button>
+              <button id="qsDnd" class="qs-tile" aria-label="Do Not Disturb toggle" aria-pressed="false">
+                <div class="qs-icon">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
+                </div>
+                <div class="qs-label">Do Not Disturb</div>
+                <div class="qs-state">Off</div>
+              </button>
+              <button id="qsNight" class="qs-tile" aria-label="Night Light toggle" aria-pressed="false">
+                <div class="qs-icon">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 1 0 9.8 9.8z"/></svg>
+                </div>
+                <div class="qs-label">Night Light</div>
+                <div class="qs-state">Off</div>
+              </button>
+            </div>
+            <div id="qsNote" class="qs-note">Controls Windows directly.</div>
+          </div>
+
+          <!-- Bluetooth list -->
+          <div id="tab-bluetooth" class="tab-page" role="tabpanel">
+            <div class="bt-list-header">
+              <span>Devices</span>
+              <span id="btCount" class="bt-count">0</span>
+            </div>
+            <div id="btList" class="bt-list">
+              <div class="bt-empty">No Bluetooth devices found.</div>
+            </div>
+          </div>
+
+          <!-- Camera -->
+          <div id="tab-camera" class="tab-page" role="tabpanel">
+            <div class="camera-layout">
+              <div class="camera-preview">
+                <div class="camera-preview-inner">
+                  <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.5"><path d="M4 8h3l2-2h6l2 2h3v11H4z"/><circle cx="12" cy="13" r="3"/></svg>
+                  <div class="camera-preview-text">Camera preview unavailable</div>
+                </div>
+                <div id="cameraFlash" class="camera-flash"></div>
+              </div>
+              <div class="camera-actions">
+                <button id="btnScreenshot" class="camera-btn" aria-label="Take screenshot">
+                  <span class="camera-btn-icon">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+                  </span>
+                  Screenshot
+                </button>
+                <button id="btnRecord" class="camera-btn" aria-label="Start recording">
+                  <span class="camera-btn-icon record-dot"></span>
+                  Record
+                </button>
+              </div>
+              <div id="cameraStatus" class="camera-status">Visual demo only.</div>
+            </div>
+          </div>
+
+          <!-- Performance -->
+          <div id="tab-performance" class="tab-page" role="tabpanel">
+            <div class="perf-layout">
+              <div class="perf-block">
+                <div class="perf-header">
+                  <span class="perf-label">CPU</span>
+                  <span id="cpuValue" class="perf-value">0%</span>
+                </div>
+                <div class="perf-bar-track">
+                  <div id="cpuBar" class="perf-bar-fill"></div>
+                </div>
+                <svg class="perf-chart" viewBox="0 0 240 50" preserveAspectRatio="none">
+                  <path id="cpuLine" fill="none" stroke="#5dd6a2" stroke-width="1.8" d=""/>
+                </svg>
+              </div>
+              <div class="perf-block">
+                <div class="perf-header">
+                  <span class="perf-label">Memory</span>
+                  <span id="ramValue" class="perf-value">0%</span>
+                </div>
+                <div class="perf-bar-track">
+                  <div id="ramBar" class="perf-bar-fill"></div>
+                </div>
+                <svg class="perf-chart" viewBox="0 0 240 50" preserveAspectRatio="none">
+                  <path id="ramLine" fill="none" stroke="#7ab7ff" stroke-width="1.8" d=""/>
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          <!-- Settings -->
+          <div id="tab-settings" class="tab-page" role="tabpanel">
+            <div class="settings-layout">
+              <div class="settings-row">
+                <label class="settings-label" for="setCity">City</label>
+                <input id="setCity" class="settings-input" type="text" placeholder="e.g. Seattle" autocomplete="off">
+              </div>
+              <div class="settings-row settings-row-2col">
+                <div>
+                  <label class="settings-label" for="setLat">Latitude</label>
+                  <input id="setLat" class="settings-input" type="text" placeholder="47.6062" autocomplete="off">
+                </div>
+                <div>
+                  <label class="settings-label" for="setLon">Longitude</label>
+                  <input id="setLon" class="settings-input" type="text" placeholder="-122.3321" autocomplete="off">
+                </div>
+              </div>
+              <div class="settings-row settings-row-inline">
+                <label class="settings-check"><input id="setHover" type="checkbox"> <span>Hover to expand</span></label>
+                <label class="settings-check"><input id="setLights" type="checkbox"> <span>String lights</span></label>
+              </div>
+              <div class="settings-row settings-row-inline">
+                <label class="settings-check"><input id="setStartWin" type="checkbox"> <span>Start with Windows</span></label>
+                <span id="startWinNote" class="settings-note-inline">Available in the installed app only</span>
+              </div>
+              <div class="settings-row settings-row-inline">
+                <label class="settings-check"><input id="setAutoUpdate" type="checkbox"> <span>Check for updates automatically</span></label>
+                <button id="btnCheckNow" class="link-btn" aria-label="Check for updates now">Check now</button>
+              </div>
+              <div class="settings-row">
+                <span id="updateStatus" class="settings-note-inline">Up to date</span>
+                <button id="btnRestartUpdate" class="primary-btn" aria-label="Restart to update" style="display:none">Restart to update</button>
+              </div>
+              <div class="settings-row">
+                <label class="settings-label" for="setHotkey">Hotkey</label>
+                <input id="setHotkey" class="settings-input" type="text" placeholder="Control+Alt+I" autocomplete="off">
+              </div>
+              <div class="settings-actions">
+                <button id="btnSaveSettings" class="primary-btn" aria-label="Save settings">Save</button>
+                <button id="btnOpenLogs" class="link-btn" aria-label="Open log folder">Open log folder</button>
+                <span id="settingsSaved" class="saved-indicator">Saved</span>
+              </div>
+              <div class="settings-footer" id="settingsFooter">Version --</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
