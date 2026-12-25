@@ -109,6 +109,9 @@
   const volumePercent = document.getElementById('volumePercent');
   const volumeDeviceInfo = document.getElementById('volumeDeviceInfo');
   const btnVolumeMute = document.getElementById('btnVolumeMute');
+  const albumArtImg = document.getElementById('albumArtImg');
+  const musicDisc = document.getElementById('musicDisc');
+  const musicVisualizer = document.getElementById('musicVisualizer');
   const volumeIconOn = document.getElementById('volumeIconOn');
   const volumeIconOff = document.getElementById('volumeIconOff');
 
@@ -534,11 +537,173 @@
     chartTimer = null;
   }
 
-  // -------------------- Media --------------------
+  // -------------------- Visualizer --------------------
+  let visualizerRaf = null;
+  let visualizerNodes = [];
+  let visualizerStyle = 'scales';
+  let visualizerSource = 'simulated';
+
+  function hashString(str) {
+    let h = 0;
+    const s = String(str || 'island');
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return h;
+  }
+
+  function gradientCover(title) {
+    const h = hashString(title);
+    const hue = h % 360;
+    const hue2 = (hue + 70) % 360;
+    return `linear-gradient(135deg, hsl(${hue} 70% 45%), hsl(${hue2} 70% 30%))`;
+  }
+
+  function applyGradientCover(title) {
+    if (!albumArtImg) return;
+    albumArtImg.style.background = gradientCover(title);
+    albumArtImg.style.display = 'none';
+  }
+
+  function setAlbumArt(m, hasTrack) {
+    if (!albumArtImg) return;
+    const s = state.settings || {};
+    if (!hasTrack) {
+      applyGradientCover('');
+      return;
+    }
+    if (s.showAlbumArt === false || !m.thumb) {
+      applyGradientCover(m.title || m.artist || '');
+      return;
+    }
+    albumArtImg.src = m.thumb;
+    albumArtImg.style.display = 'block';
+  }
+
+  function buildVisualizer(style) {
+    if (!musicVisualizer) return;
+    musicVisualizer.innerHTML = '';
+    visualizerNodes = [];
+    if (style === 'off') return;
+    if (style === 'scales') {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'vis');
+      for (let c = 0; c < 10; c++) {
+        for (let r = 0; r < 10; r++) {
+          const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          circle.setAttribute('cx', String(c * 10 + 5));
+          circle.setAttribute('cy', String(r * 10 + 5));
+          circle.setAttribute('r', '4');
+          circle.setAttribute('class', 'vis-circle');
+          circle.dataset.col = String(c);
+          circle.dataset.row = String(r);
+          svg.appendChild(circle);
+          visualizerNodes.push({ type: 'circle', el: circle, col: c, row: r });
+        }
+      }
+      musicVisualizer.appendChild(svg);
+    } else if (style === 'bars') {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'vis');
+      for (let i = 0; i < 24; i++) {
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rect.setAttribute('x', String(i * 4 + 2));
+        rect.setAttribute('y', '0');
+        rect.setAttribute('width', '3');
+        rect.setAttribute('height', '4');
+        rect.setAttribute('class', 'vis-bar');
+        rect.dataset.i = String(i);
+        svg.appendChild(rect);
+        visualizerNodes.push({ type: 'bar', el: rect, i });
+      }
+      musicVisualizer.appendChild(svg);
+    } else if (style === 'wave') {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'vis');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('class', 'vis-wave');
+      path.setAttribute('d', 'M0 30 L100 30');
+      svg.appendChild(path);
+      visualizerNodes.push({ type: 'wave', el: path });
+      musicVisualizer.appendChild(svg);
+    } else if (style === 'dots') {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'vis');
+      for (let i = 0; i < 20; i++) {
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', String(i * 5 + 5));
+        circle.setAttribute('cy', '30');
+        circle.setAttribute('r', '3');
+        circle.setAttribute('class', 'vis-dot');
+        circle.dataset.i = String(i);
+        svg.appendChild(circle);
+        visualizerNodes.push({ type: 'dot', el: circle, i });
+      }
+      musicVisualizer.appendChild(svg);
+    }
+  }
+
+  function animateVisualizer(now, dt) {
+    if (!visualizerNodes.length) return;
+    const playing = state.media && state.media.status === 'ok' && state.media.isPlaying;
+    const t = now / 1000;
+    const amp = playing ? 1 : 0.08;
+    for (const n of visualizerNodes) {
+      if (n.type === 'circle') {
+        const wave = Math.sin(t * 2 + n.col * 0.4 + n.row * 0.3);
+        const scale = 0.4 + Math.max(0, wave) * 0.8 * amp;
+        n.el.setAttribute('r', String((0.4 + Math.max(0, wave) * 0.8) * amp + 0.3));
+        n.el.setAttribute('opacity', String(0.25 + Math.max(0, wave) * 0.75 * amp + 0.1));
+      } else if (n.type === 'bar') {
+        const wave = Math.sin(t * 3 + n.i * 0.5);
+        const h = (0.2 + Math.max(0, wave) * 0.8) * amp * 40;
+        n.el.setAttribute('height', String(Math.max(2, h)));
+        n.el.setAttribute('y', String(60 - Math.max(2, h)));
+      } else if (n.type === 'wave') {
+        let d = '';
+        for (let x = 0; x <= 100; x += 4) {
+          const y = 30 + Math.sin((x / 100) * Math.PI * 4 + t * 3) * 12 * amp;
+          d += (x === 0 ? 'M' : 'L') + x + ' ' + y.toFixed(1) + ' ';
+        }
+        n.el.setAttribute('d', d);
+      } else if (n.type === 'dot') {
+        const wave = Math.sin(t * 4 + n.i * 0.6);
+        n.el.setAttribute('opacity', String(0.2 + Math.max(0, wave) * 0.8 * amp + 0.1));
+        n.el.setAttribute('r', String((0.4 + Math.max(0, wave) * 0.8) * amp + 1.2));
+      }
+    }
+  }
+
+  function startVisualizerLoop() {
+    if (visualizerRaf) return;
+    const loop = (now) => {
+      animateVisualizer(now, 16);
+      visualizerRaf = requestAnimationFrame(loop);
+    };
+    visualizerRaf = requestAnimationFrame(loop);
+  }
+
+  function stopVisualizerLoop() {
+    if (visualizerRaf) {
+      cancelAnimationFrame(visualizerRaf);
+      visualizerRaf = null;
+    }
+  }
+
+  function renderVisualizer() {
+    const style = (state.settings && state.settings.visualizerStyle) || 'scales';
+    visualizerStyle = style;
+    buildVisualizer(style);
+    startVisualizerLoop();
+  }
+
   function renderMedia() {
     const m = state.media || { status: 'none' };
     const playing = m.status === 'ok' && Boolean(m.isPlaying);
     const hasTrack = m.status === 'ok' && (m.title || m.artist);
+
+    if (isTabVisible('music')) {
+      setAlbumArt(m, hasTrack);
+      if ((state.settings && state.settings.visualizerStyle) !== 'off') renderVisualizer();
+    }
 
     toggleClass(compactMusicIcon, 'show', playing);
 
@@ -933,6 +1098,23 @@
     toggleClass(stringLights, 'hidden', !s.lightsOn);
     if (!isTabVisible('settings')) return;
 
+    const setVisualizer = document.getElementById('setVisualizer');
+    const setAlbumArt = document.getElementById('setAlbumArt');
+    const setCompactVisualizer = document.getElementById('setCompactVisualizer');
+    const visualizerSource = document.getElementById('visualizerSource');
+
+    if (setVisualizer) setVisualizer.value = s.visualizerStyle || 'scales';
+    if (setAlbumArt) setAlbumArt.checked = s.showAlbumArt !== false;
+    if (setCompactVisualizer) setCompactVisualizer.checked = s.showCompactVisualizer !== false;
+    if (visualizerSource) visualizerSource.textContent = 'Simulated';
+
+    const page1 = document.getElementById('settingsPage1');
+    const page2 = document.getElementById('settingsPage2');
+    if (page1 && page2) {
+      page1.classList.add('active');
+      page2.classList.remove('active');
+    }
+
     if (document.activeElement !== setCity) setTextValue(setCity, s.city || '');
     if (document.activeElement !== setLat) setTextValue(setLat, s.latitude === null || s.latitude === undefined ? '' : String(s.latitude));
     if (document.activeElement !== setLon) setTextValue(setLon, s.longitude === null || s.longitude === undefined ? '' : String(s.longitude));
@@ -982,7 +1164,10 @@
       longitude: parseOptionalNumber(setLon.value),
       hoverToExpand: Boolean(setHover.checked),
       lightsOn: Boolean(setLights.checked),
-      hotkey: (setHotkey.value.trim() || 'Control+Alt+I')
+      hotkey: (setHotkey.value.trim() || 'Control+Alt+I'),
+      visualizerStyle: (document.getElementById('setVisualizer').value || 'scales'),
+      showAlbumArt: Boolean(document.getElementById('setAlbumArt').checked),
+      showCompactVisualizer: Boolean(document.getElementById('setCompactVisualizer').checked)
     };
 
     if (state.settings.isPackaged) {
@@ -1191,6 +1376,39 @@
 
   // -------------------- Events --------------------
   function wireEvents() {
+    const setVisualizer = document.getElementById('setVisualizer');
+    const setAlbumArt = document.getElementById('setAlbumArt');
+    const setCompactVisualizer = document.getElementById('setCompactVisualizer');
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+
+    const showSettingsPage = (page) => {
+      const p1 = document.getElementById('settingsPage1');
+      const p2 = document.getElementById('settingsPage2');
+      if (!p1 || !p2) return;
+      if (page === 1) {
+        p1.classList.add('active');
+        p2.classList.remove('active');
+      } else {
+        p2.classList.add('active');
+        p1.classList.remove('active');
+      }
+    };
+
+    if (btnPrev) btnPrev.onclick = () => showSettingsPage(1);
+    if (btnNext) btnNext.onclick = () => showSettingsPage(2);
+    if (setVisualizer) setVisualizer.onchange = () => {
+      api.setSettings({ visualizerStyle: setVisualizer.value }).catch(() => {});
+      renderVisualizer();
+    };
+    if (setAlbumArt) setAlbumArt.onchange = () => {
+      api.setSettings({ showAlbumArt: Boolean(setAlbumArt.checked) }).catch(() => {});
+      renderMedia();
+    };
+    if (setCompactVisualizer) setCompactVisualizer.onchange = () => {
+      api.setSettings({ showCompactVisualizer: Boolean(setCompactVisualizer.checked) }).catch(() => {});
+    };
+
     island.addEventListener('pointerenter', onIslandPointerEnter);
     island.addEventListener('pointerleave', onIslandPointerLeave);
 

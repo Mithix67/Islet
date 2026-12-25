@@ -155,19 +155,16 @@
           <div id="tab-music" class="tab-page" role="tabpanel">
             <div class="music-layout">
               <div class="music-top">
-                <div class="album-art" aria-hidden="true">
-                  <div class="album-art-inner">
-                    <svg viewBox="0 0 24 24" width="28" height="28" fill="rgba(255,255,255,0.8)"><path d="M9 3v10.56A3.5 3.5 0 1 0 11 17V7h7V3H9z"/></svg>
-                  </div>
+                <div id="musicDisc" class="music-disc">
+                  <img id="albumArtImg" alt="" draggable="false">
+                  <div class="disc-hole"></div>
                 </div>
                 <div class="music-meta">
                   <div id="musicTitle" class="music-title">Nothing playing</div>
                   <div id="musicArtist" class="music-artist">Play something on your PC</div>
                   <div id="musicApp" class="music-app"></div>
                 </div>
-                <div id="eqBars" class="eq-bars" aria-hidden="true">
-                  <span></span><span></span><span></span><span></span>
-                </div>
+                <div id="musicVisualizer" class="music-visualizer" aria-hidden="true"></div>
               </div>
               <div class="music-progress">
                 <span id="musicElapsed" class="music-time">0:00</span>
@@ -327,46 +324,74 @@
           <!-- Settings -->
           <div id="tab-settings" class="tab-page" role="tabpanel">
             <div class="settings-layout">
-              <div class="settings-row">
-                <label class="settings-label" for="setCity">City</label>
-                <input id="setCity" class="settings-input" type="text" placeholder="e.g. Seattle" autocomplete="off">
-              </div>
-              <div class="settings-row settings-row-2col">
-                <div>
-                  <label class="settings-label" for="setLat">Latitude</label>
-                  <input id="setLat" class="settings-input" type="text" placeholder="47.6062" autocomplete="off">
+              <div id="settingsPage1" class="settings-page">
+                <div class="settings-row">
+                  <label class="settings-label" for="setCity">City</label>
+                  <input id="setCity" class="settings-input" type="text" placeholder="e.g. Seattle" autocomplete="off">
                 </div>
-                <div>
-                  <label class="settings-label" for="setLon">Longitude</label>
-                  <input id="setLon" class="settings-input" type="text" placeholder="-122.3321" autocomplete="off">
+                <div class="settings-row settings-row-2col">
+                  <div>
+                    <label class="settings-label" for="setLat">Latitude</label>
+                    <input id="setLat" class="settings-input" type="text" placeholder="47.6062" autocomplete="off">
+                  </div>
+                  <div>
+                    <label class="settings-label" for="setLon">Longitude</label>
+                    <input id="setLon" class="settings-input" type="text" placeholder="-122.3321" autocomplete="off">
+                  </div>
+                </div>
+                <div class="settings-row settings-row-inline">
+                  <label class="settings-check"><input id="setHover" type="checkbox"> <span>Hover to expand</span></label>
+                  <label class="settings-check"><input id="setLights" type="checkbox"> <span>String lights</span></label>
+                </div>
+                <div class="settings-row settings-row-inline">
+                  <label class="settings-check"><input id="setStartWin" type="checkbox"> <span>Start with Windows</span></label>
+                  <span id="startWinNote" class="settings-note-inline">Installed app only</span>
+                </div>
+                <div class="settings-actions">
+                  <button id="btnNext" class="primary-btn" aria-label="Next settings page">Next</button>
+                  <button id="btnSaveSettings" class="link-btn" aria-label="Save settings">Save</button>
+                  <button id="btnOpenLogs" class="link-btn" aria-label="Open log folder">Logs</button>
+                  <span id="settingsSaved" class="saved-indicator">Saved</span>
                 </div>
               </div>
-              <div class="settings-row settings-row-inline">
-                <label class="settings-check"><input id="setHover" type="checkbox"> <span>Hover to expand</span></label>
-                <label class="settings-check"><input id="setLights" type="checkbox"> <span>String lights</span></label>
+
+              <div id="settingsPage2" class="settings-page">
+                <div class="settings-row">
+                  <label class="settings-label" for="setVisualizer">Visualizer style</label>
+                  <select id="setVisualizer" class="settings-input">
+                    <option value="scales">Scales</option>
+                    <option value="bars">Bars</option>
+                    <option value="wave">Wave</option>
+                    <option value="dots">Dots</option>
+                    <option value="off">Off</option>
+                  </select>
+                </div>
+                <div class="settings-row settings-row-inline">
+                  <label class="settings-check"><input id="setAlbumArt" type="checkbox"> <span>Album art</span></label>
+                  <label class="settings-check"><input id="setCompactVisualizer" type="checkbox"> <span>Compact visualizer</span></label>
+                </div>
+                <div class="settings-row settings-row-inline">
+                  <label class="settings-check"><input id="setAutoUpdate" type="checkbox"> <span>Check for updates automatically</span></label>
+                  <button id="btnCheckNow" class="link-btn" aria-label="Check for updates now">Check now</button>
+                </div>
+                <div class="settings-row">
+                  <button id="btnRestartUpdate" class="primary-btn" aria-label="Restart to update" style="display:none">Restart to update</button>
+                </div>
+                <div class="settings-row">
+                  <label class="settings-label" for="setHotkey">Hotkey</label>
+                  <input id="setHotkey" class="settings-input" type="text" placeholder="Control+Alt+I" autocomplete="off">
+                </div>
+                <div class="settings-row">
+                  <span id="visualizerSource" class="settings-note-inline">Simulated</span>
+                </div>
+                <div class="settings-actions">
+                  <button id="btnPrev" class="link-btn" aria-label="Previous settings page">Previous</button>
+                </div>
+                <div class="settings-footer">
+                  <div id="settingsFooter">Island v--</div>
+                  <div id="updateStatus" class="status-line">Up to date</div>
+                </div>
               </div>
-              <div class="settings-row settings-row-inline">
-                <label class="settings-check"><input id="setStartWin" type="checkbox"> <span>Start with Windows</span></label>
-                <span id="startWinNote" class="settings-note-inline">Available in the installed app only</span>
-              </div>
-              <div class="settings-row settings-row-inline">
-                <label class="settings-check"><input id="setAutoUpdate" type="checkbox"> <span>Check for updates automatically</span></label>
-                <button id="btnCheckNow" class="link-btn" aria-label="Check for updates now">Check now</button>
-              </div>
-              <div class="settings-row">
-                <span id="updateStatus" class="settings-note-inline">Up to date</span>
-                <button id="btnRestartUpdate" class="primary-btn" aria-label="Restart to update" style="display:none">Restart to update</button>
-              </div>
-              <div class="settings-row">
-                <label class="settings-label" for="setHotkey">Hotkey</label>
-                <input id="setHotkey" class="settings-input" type="text" placeholder="Control+Alt+I" autocomplete="off">
-              </div>
-              <div class="settings-actions">
-                <button id="btnSaveSettings" class="primary-btn" aria-label="Save settings">Save</button>
-                <button id="btnOpenLogs" class="link-btn" aria-label="Open log folder">Open log folder</button>
-                <span id="settingsSaved" class="saved-indicator">Saved</span>
-              </div>
-              <div class="settings-footer" id="settingsFooter">Version --</div>
             </div>
           </div>
         </div>

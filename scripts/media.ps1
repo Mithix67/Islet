@@ -24,6 +24,35 @@ function Await($WinRtTask, $ResultType) {
 $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
 $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSession, Windows.Media.Control, ContentType = WindowsRuntime]
 
+$script:thumbCache = @{}
+
+function Get-ThumbnailBase64($mediaProps) {
+  try {
+    $thumb = $mediaProps.Thumbnail
+    if ($null -eq $thumb) { return '' }
+    $size = -1
+    try { $size = [int]$thumb.Size } catch { $size = -1 }
+    if ($size -gt 524288) { return '' }
+    $stream = Await ($thumb.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStream])
+    try {
+      $reader = New-Object Windows.Storage.Streams.DataReader($stream)
+      try {
+        $loaded = Await ($reader.LoadAsync([uint32]$stream.Size)) ([uint32])
+        $bytes = New-Object byte[] $loaded
+        $reader.ReadBytes($bytes)
+        $base64 = [Convert]::ToBase64String($bytes)
+        return "data:image/jpeg;base64,$base64"
+      } finally {
+        $reader.Dispose()
+      }
+    } finally {
+      $stream.Dispose()
+    }
+  } catch {
+    return ''
+  }
+}
+
 function Get-MediaState([string]$Command) {
   try {
     $manager = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
@@ -87,15 +116,25 @@ function Get-MediaState([string]$Command) {
       $appId = ''
     }
 
+    $thumb = ''
+    if ($title -or $artist -or $appId) {
+      $thumbKey = "$appId|$title|$artist"
+      if (-not $script:thumbCache.ContainsKey($thumbKey)) {
+        $script:thumbCache[$thumbKey] = Get-ThumbnailBase64 $mediaProps
+      }
+      $thumb = $script:thumbCache[$thumbKey]
+    }
+
     return [ordered]@{
       status    = 'ok'
       title     = $title
-      artist    = $artist
+      artist     = $artist
       album     = $album
       position  = [math]::Floor($position)
       duration  = [math]::Floor($duration)
       isPlaying = $isPlaying
       app       = $appId
+      thumb     = $thumb
     }
   } catch {
     return [ordered]@{ status = 'none' }

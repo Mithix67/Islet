@@ -13,7 +13,11 @@ const DEFAULTS = {
   city: '',
   latitude: null,
   longitude: null,
-  autoUpdate: true
+  autoUpdate: true,
+  visualizerStyle: 'scales',
+  showAlbumArt: true,
+  showCompactVisualizer: true,
+  showExpandedVisualizer: true
 };
 
 let cached = null;
