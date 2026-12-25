@@ -21,6 +21,14 @@ function Await($WinRtTask, $ResultType) {
   return $netTask.Result
 }
 
+function AwaitAny($WinRtTask) {
+  $arg = $WinRtTask.GetType().GetGenericArguments()[0]
+  $asTask = $asTaskGeneric.MakeGenericMethod($arg)
+  $netTask = $asTask.Invoke($null, @($WinRtTask))
+  $netTask.Wait(-1) | Out-Null
+  return $netTask.Result
+}
+
 $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
 $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSession, Windows.Media.Control, ContentType = WindowsRuntime]
 
@@ -33,22 +41,12 @@ function Get-ThumbnailBase64($mediaProps) {
     $size = -1
     try { $size = [int]$thumb.Size } catch { $size = -1 }
     if ($size -gt 524288) { return '' }
-    $stream = Await ($thumb.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStream])
-    try {
-      $reader = New-Object Windows.Storage.Streams.DataReader($stream)
-      try {
-        $loaded = Await ($reader.LoadAsync([uint32]$stream.Size)) ([uint32])
-        $bytes = New-Object byte[] $loaded
-        $reader.ReadBytes($bytes)
-        $base64 = [Convert]::ToBase64String($bytes)
-        return "data:image/jpeg;base64,$base64"
-      } finally {
-        $reader.Dispose()
-      }
-    } finally {
-      $stream.Dispose()
-    }
+    $stream = Await ($thumb.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
+    $m = $stream.GetType().GetMethod('GetInputStreamAt')
+    $input = $m.Invoke($stream, @([uint32]0))
+    $reader = New-Object Windows.Storage.Streams.DataReader($input)
   } catch {
+    try { [Console]::Error.WriteLine("Thumb error: $($_.Exception.Message)") } catch {}
     return ''
   }
 }
