@@ -309,6 +309,44 @@
 
   let clockTimer = null;
   let refreshTimer = null;
+  let compactCycleTimer = null;
+
+  function showCompactTime() {
+    const clock = document.getElementById('clockText');
+    const battery = document.getElementById('compactBattery');
+    if (clock) clock.style.display = '';
+    if (battery) battery.style.display = 'none';
+  }
+
+  function showCompactBattery() {
+    const clock = document.getElementById('clockText');
+    const battery = document.getElementById('compactBattery');
+    if (clock) clock.style.display = 'none';
+    if (battery) battery.style.display = 'inline-flex';
+  }
+
+  function scheduleCompactCycle(showBattery) {
+    if (compactCycleTimer) window.clearTimeout(compactCycleTimer);
+    if (showBattery) {
+      showCompactBattery();
+      compactCycleTimer = window.setTimeout(() => scheduleCompactCycle(false), 3000);
+    } else {
+      showCompactTime();
+      compactCycleTimer = window.setTimeout(() => scheduleCompactCycle(true), 5000);
+    }
+  }
+
+  function startCompactCycle() {
+    if (compactCycleTimer) return;
+    scheduleCompactCycle(false);
+  }
+
+  function stopCompactCycle() {
+    if (compactCycleTimer) {
+      window.clearTimeout(compactCycleTimer);
+      compactCycleTimer = null;
+    }
+  }
   let lastClockText = null;
 
   function updateClock(force) {
@@ -2299,6 +2337,7 @@
 
   function startClock() {
     updateClock();
+    startCompactCycle();
     if (!clockTimer) {
       const refresh = () => {
         updateClock();
@@ -2328,6 +2367,7 @@ function stopClock() {
       window.clearInterval(refreshTimer);
       refreshTimer = null;
     }
+    stopCompactCycle();
   }
 
   function onVisibilityChange() {
