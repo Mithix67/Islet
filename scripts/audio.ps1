@@ -304,7 +304,6 @@ namespace IslandAudioNative
 
             IMMDevice first = null;
             if (collection.Item(0, out first) < 0) first = null;
-            try { collection.Dispose(); } catch { }
             return first;
         }
 
@@ -390,6 +389,7 @@ namespace IslandAudioNative
             {
 dev = GetCaptureDeviceOrFirst();
                 if (dev == null) return false;
+                hr = 0;
             }
             else
             {
@@ -420,7 +420,7 @@ try {
   Add-Type -TypeDefinition $src -Language CSharp | Out-Null
   $loaded = $true
 } catch {
-  # Worker stays alive and reports this error for each request.
+  try { [Console]::Error.WriteLine("audio helper compile failed: $($_.Exception.Message)") } catch {}
 }
 
 function Convert-MicInfo($mic) {

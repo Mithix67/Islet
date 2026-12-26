@@ -209,27 +209,20 @@ input, select {
   text-align: center;
   overflow: hidden;
   height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 .compact-center .clock-text,
 .compact-center .compact-battery {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  position: static;
+  transform: none;
+  transition: none;
   white-space: nowrap;
 }
 .compact-center .compact-battery {
-  opacity: 0;
-  transform: translate(-50%, 20px);
-}
-.compact-center.show-battery .clock-text {
-  opacity: 0;
-  transform: translate(-50%, -140%);
-}
-.compact-center.show-battery .compact-battery {
   opacity: 1;
-  transform: translate(-50%, -50%);
 }
 }
 

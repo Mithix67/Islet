@@ -986,6 +986,13 @@
         n.el.setAttribute('r', String((0.4 + Math.max(0, wave) * 0.8) * amp + 1));
       }
     }
+    if (compactVisualizer) {
+      const bars = compactVisualizer.children;
+      for (let i = 0; i < bars.length; i++) {
+        const v = live ? bandAt(i) / 255 : Math.max(0, Math.sin(t * 3 + i * 0.7)) * amp;
+        bars[i].style.height = `${4 + Math.max(0, v) * 24}px`;
+      }
+    }
     const level = animateCompactVisualizer(t, amp);
     updateBorderGlow(level, playing);
   }
