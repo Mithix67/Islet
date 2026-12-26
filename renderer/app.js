@@ -308,6 +308,7 @@
   }
 
   let clockTimer = null;
+  let refreshTimer = null;
   let lastClockText = null;
 
   function updateClock(force) {
@@ -2298,7 +2299,14 @@
 
   function startClock() {
     updateClock();
-    if (clockTimer) return;
+    if (!clockTimer) {
+      const refresh = () => {
+        updateClock();
+        renderBattery();
+      };
+      refresh();
+      refreshTimer = window.setInterval(refresh, 5000);
+    }
     const scheduleNextMinute = () => {
       const now = new Date();
       const delay = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 15;
@@ -2311,10 +2319,15 @@
     scheduleNextMinute();
   }
 
-  function stopClock() {
-    if (!clockTimer) return;
-    window.clearTimeout(clockTimer);
-    clockTimer = null;
+function stopClock() {
+    if (clockTimer) {
+      window.clearTimeout(clockTimer);
+      clockTimer = null;
+    }
+    if (refreshTimer) {
+      window.clearInterval(refreshTimer);
+      refreshTimer = null;
+    }
   }
 
   function onVisibilityChange() {
