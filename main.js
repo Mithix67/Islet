@@ -3,9 +3,11 @@ const { spawn } = require('child_process');
 const path = require('path');
 const si = require('systeminformation');
 
-session.setDisplayMediaRequestHandler((_request, callback) => {
-  callback({ audio: 'loopback', video: false });
-});
+if (typeof session.setDisplayMediaRequestHandler === 'function') {
+  session.setDisplayMediaRequestHandler((_request, callback) => {
+    callback({ audio: 'loopback', video: false });
+  });
+}
 const logger = require('./logger');
 const settingsStore = require('./settings');
 const { createWorkerManager } = require('./workers');
