@@ -1574,3 +1574,25 @@ input, select {
     animation: none !important;
   }
 }
+
+.lyric-line {
+  position: relative;
+  height: 16px;
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  color: #bdbdbd;
+}
+.lyric-base,
+.lyric-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.lyric-fill {
+  width: 0;
+  overflow: hidden;
+  color: #7ab7ff;
+  border-right: 1px solid #7ab7ff;
+}

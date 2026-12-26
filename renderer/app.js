@@ -182,6 +182,8 @@
   const musicVisualizer = document.getElementById('musicVisualizer');
   const compactThumb = document.getElementById('compactThumb');
   const compactVisualizer = document.getElementById('compactVisualizer');
+  const lyricBase = document.getElementById('lyricBase');
+  const lyricFill = document.getElementById('lyricFill');
   const musicRight = document.getElementById('musicRight');
   const volumeIconOn = document.getElementById('volumeIconOn');
   const volumeIconOff = document.getElementById('volumeIconOff');
@@ -1103,6 +1105,17 @@
 
     const pct = dur > 0 ? clamp((pos / dur) * 100, 0, 100) : 0;
     setStyle(musicProgressFill, 'transform', `scaleX(${(pct / 100).toFixed(3)})`);
+
+    if (hasTrack) {
+      const lyric = m.lyrics || m.title || '';
+      setText(lyricBase, lyric);
+      setText(lyricFill, lyric);
+      setStyle(lyricFill, 'width', `${pct.toFixed(1)}%`);
+    } else {
+      setText(lyricBase, '');
+      setText(lyricFill, '');
+      setStyle(lyricFill, 'width', '0%');
+    }
 
     btnPrev.disabled = !hasTrack;
     btnPlayPause.disabled = !hasTrack;
