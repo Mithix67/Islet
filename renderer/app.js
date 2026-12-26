@@ -24,24 +24,53 @@
     expanded: false,
     openedByHover: false,
     activeTab: 'home',
+    pinned: true,
     settings: {
       lightsOn: true,
       startWithWindows: false,
       hoverToExpand: true,
       hotkey: 'Control+Alt+I',
+      micHotkey: 'Control+Alt+M',
       city: '',
       latitude: null,
       longitude: null,
-      isPackaged: false
+      weatherUnit: 'C',
+      weatherIsDay: true,
+      clock24Hour: true,
+      visualizerStyle: 'scales',
+      borderGlow: true,
+      showAlbumArt: true,
+      showCompactVisualizer: true,
+      showExpandedVisualizer: true,
+      isPackaged: false,
+      quickApps: [
+        { label: 'Explorer', target: 'C:\\Windows\\explorer.exe' },
+        { label: 'Browser', target: 'https://www.google.com' },
+        { label: 'ChatGPT', target: 'https://chatgpt.com' },
+        { label: 'VS Code', target: 'vscode://' },
+        { label: 'Settings', target: 'ms-settings:' }
+      ]
     },
     stats: { cpu: 0, ram: 0, net: { down: 0, up: 0 }, offline: false },
     battery: { hasBattery: false, percent: null, isCharging: false },
     bluetooth: [],
-    weather: { configured: false, city: '', tempC: null, label: '', icon: 'unknown', offline: false },
+    weather: {
+      configured: false,
+      city: '',
+      tempC: null,
+      feelsLikeC: null,
+      humidity: null,
+      windKmh: null,
+      isDay: true,
+      label: '',
+      icon: 'unknown',
+      offline: false
+    },
     media: { status: 'none' },
     audio: { status: 'ok', defaultId: null, devices: [] },
     selectedAudioDevice: null,
-    quick: { wifi: null, bluetooth: null, dnd: false, night: null }
+    quick: { wifi: null, bluetooth: null, dnd: false, night: null },
+    mic: { status: 'unavailable', muted: false, level: 0, name: '' }
   };
 
   // Fixed-size ring buffers for charts.
@@ -77,11 +106,24 @@
   const batteryFillMini = document.getElementById('batteryFillMini');
   const stringLights = document.getElementById('stringLights');
   const panelHeader = document.getElementById('panelHeader');
+  const batteryTop = document.getElementById('batteryTop');
+  const batteryTopRing = document.getElementById('batteryTopRing');
+  const batteryTopBolt = document.getElementById('batteryTopBolt');
+  const batteryTopText = document.getElementById('batteryTopText');
+  const pinBtn = document.getElementById('pinBtn');
   const gearBtn = document.getElementById('gearBtn');
+  const powerBtn = document.getElementById('powerBtn');
 
+  const heroArt = document.getElementById('heroArt');
+  const heroMusicBtn = document.getElementById('heroMusicBtn');
   const weatherIcon = document.getElementById('weatherIcon');
   const weatherTemp = document.getElementById('weatherTemp');
+  const weatherUnitBtn = document.getElementById('weatherUnitBtn');
   const weatherLabel = document.getElementById('weatherLabel');
+  const weatherDetails = document.getElementById('weatherDetails');
+  const weatherFeelsLike = document.getElementById('weatherFeelsLike');
+  const weatherHumidity = document.getElementById('weatherHumidity');
+  const weatherWind = document.getElementById('weatherWind');
   const weatherSetCityBtn = document.getElementById('weatherSetCityBtn');
   const weatherCity = document.getElementById('weatherCity');
   const weatherOffline = document.getElementById('weatherOffline');
@@ -95,6 +137,17 @@
   const btSummaryState = document.getElementById('btSummaryState');
   const btList = document.getElementById('btList');
   const btCount = document.getElementById('btCount');
+  const moreOpenLogs = document.getElementById('moreOpenLogs');
+
+  const outputDeviceCard = document.getElementById('outputDeviceCard');
+  const outputRing = document.getElementById('outputRing');
+  const outputRingText = document.getElementById('outputRingText');
+  const outputDeviceName = document.getElementById('outputDeviceName');
+  const homeCpuValue = document.getElementById('homeCpuValue');
+  const homeRamValue = document.getElementById('homeRamValue');
+  const homeCpuBar = document.getElementById('homeCpuBar');
+  const homeRamBar = document.getElementById('homeRamBar');
+  const shortcutQuickBtn = document.getElementById('shortcutQuickBtn');
 
   const netDown = document.getElementById('netDown');
   const netUp = document.getElementById('netUp');
@@ -107,7 +160,8 @@
   const musicElapsed = document.getElementById('musicElapsed');
   const musicDuration = document.getElementById('musicDuration');
   const musicProgressFill = document.getElementById('musicProgressFill');
-  const eqBars = document.getElementById('eqBars');
+  const musicDetailTitle = document.getElementById('musicDetailTitle');
+  const musicSourceLabel = document.getElementById('musicSourceLabel');
   const btnPrev = document.getElementById('btnPrev');
   const btnPlayPause = document.getElementById('btnPlayPause');
   const btnNext = document.getElementById('btnNext');
@@ -125,11 +179,10 @@
   const volumeDeviceInfo = document.getElementById('volumeDeviceInfo');
   const btnVolumeMute = document.getElementById('btnVolumeMute');
   const albumArtImg = document.getElementById('albumArtImg');
-  const musicDisc = document.getElementById('musicDisc');
   const musicVisualizer = document.getElementById('musicVisualizer');
   const compactThumb = document.getElementById('compactThumb');
   const compactVisualizer = document.getElementById('compactVisualizer');
-  const musicRight = document.querySelector('.music-right');
+  const musicRight = document.getElementById('musicRight');
   const volumeIconOn = document.getElementById('volumeIconOn');
   const volumeIconOff = document.getElementById('volumeIconOff');
 
@@ -143,6 +196,13 @@
   const btnRecord = document.getElementById('btnRecord');
   const cameraFlash = document.getElementById('cameraFlash');
   const cameraStatus = document.getElementById('cameraStatus');
+  const btnMicMute = document.getElementById('btnMicMute');
+  const micIconOn = document.getElementById('micIconOn');
+  const micIconOff = document.getElementById('micIconOff');
+  const btnMicDevices = document.getElementById('btnMicDevices');
+  const micDeviceList = document.getElementById('micDeviceList');
+  const bottomQuickBtn = document.getElementById('bottomQuickBtn');
+  const quickAppsBar = document.getElementById('quickAppsBar');
 
   const cpuValue = document.getElementById('cpuValue');
   const ramValue = document.getElementById('ramValue');
@@ -152,16 +212,26 @@
   const ramLine = document.getElementById('ramLine');
 
   const setCity = document.getElementById('setCity');
+  const btnCityFind = document.getElementById('btnCityFind');
+  const cityResults = document.getElementById('cityResults');
+  const citySearchHint = document.getElementById('citySearchHint');
   const setLat = document.getElementById('setLat');
   const setLon = document.getElementById('setLon');
   const setHover = document.getElementById('setHover');
   const setLights = document.getElementById('setLights');
+  const setFahrenheit = document.getElementById('setFahrenheit');
+  const setClock24Hour = document.getElementById('setClock24Hour');
+  const setBorderGlow = document.getElementById('setBorderGlow');
   const setStartWin = document.getElementById('setStartWin');
   const setHotkey = document.getElementById('setHotkey');
+  const setMicHotkey = document.getElementById('setMicHotkey');
   const startWinNote = document.getElementById('startWinNote');
   const btnSaveSettings = document.getElementById('btnSaveSettings');
   const btnOpenLogs = document.getElementById('btnOpenLogs');
   const settingsSaved = document.getElementById('settingsSaved');
+  const quickAppTargets = document.getElementById('quickAppTargets');
+  const btnSettingsPrev = document.getElementById('btnSettingsPrev');
+  const btnSettingsNext = document.getElementById('btnSettingsNext');
 
   const tabButtons = Array.from(document.querySelectorAll('.tab-btn[data-tab]'));
   const tabPages = Array.from(document.querySelectorAll('.tab-page'));
@@ -172,16 +242,19 @@
   }
 
   function setText(el, value) {
+    if (!el) return;
     const next = String(value);
     if (el.textContent !== next) el.textContent = next;
   }
 
   function setAttr(el, name, value) {
+    if (!el) return;
     const next = String(value);
     if (el.getAttribute(name) !== next) el.setAttribute(name, next);
   }
 
   function setStyle(el, prop, value) {
+    if (!el) return;
     if (el.style[prop] !== value) el.style[prop] = value;
   }
 
@@ -197,15 +270,15 @@
   }
 
   function formatTime(date) {
-    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const day = days[date.getDay()];
     let hours = date.getHours();
     const minutes = String(date.getMinutes()).padStart(2, '0');
-    const seconds = String(date.getSeconds()).padStart(2, '0');
-    const ampm = hours >= 12 ? 'PM' : 'AM';
-    hours = hours % 12;
-    if (hours === 0) hours = 12;
-    return `${day} ${hours}:${minutes}:${seconds} ${ampm}`;
+    if (state.settings && state.settings.clock24Hour === false) {
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      hours = hours % 12;
+      if (hours === 0) hours = 12;
+      return `${hours}:${minutes} ${ampm}`;
+    }
+    return `${String(hours).padStart(2, '0')}:${minutes}`;
   }
 
   function formatClockSeconds(totalSeconds) {
@@ -228,13 +301,20 @@
   }
 
   function colorForUsage(pct) {
-    if (pct > 90) return '#ff6b6b';
-    if (pct >= 70) return '#f6c35c';
-    return '#5dd6a2';
+    if (pct > 90) return '#f87171';
+    if (pct >= 70) return '#fbbf24';
+    return '#4ade80';
   }
 
-  function updateClock() {
-    setText(clockText, formatTime(new Date()));
+  let clockTimer = null;
+  let lastClockText = null;
+
+  function updateClock(force) {
+    const next = formatTime(new Date());
+    if (force || next !== lastClockText) {
+      lastClockText = next;
+      setText(clockText, next);
+    }
   }
 
   // -------------------- Expand/Collapse --------------------
@@ -257,13 +337,17 @@
     if (state.expanded) {
       api.setInteractive(true);
       closeDropdown();
+      closeMicDropdown();
       renderActiveTab();
+      renderMedia();
       runStaggerForActiveTab();
     } else {
       closeDropdown();
+      closeMicDropdown();
       api.setInteractive(pointerInside);
       state.openedByHover = false;
     }
+    syncVisualizerLoop();
   }
 
   function toggleExpanded() {
@@ -302,16 +386,16 @@
   function renderActiveTab() {
     switch (state.activeTab) {
       case 'home':
-        renderWeather();
-        renderBattery();
-        renderBluetooth();
         paintChartNumbers();
         paintChartPaths();
+        renderOutputCard();
         break;
       case 'music':
         renderMedia();
+        renderVisualizer();
         break;
       case 'volume':
+        renderOutputCard();
         renderAudio();
         break;
       case 'quick':
@@ -323,6 +407,11 @@
       case 'performance':
         paintChartNumbers();
         paintChartPaths();
+        break;
+      case 'more':
+        renderWeather();
+        renderBattery();
+        renderBluetooth();
         break;
       case 'settings':
         applySettingsToUi();
@@ -336,6 +425,7 @@
     if (!tabName) return;
     state.activeTab = tabName;
     closeDropdown();
+    closeMicDropdown();
 
     tabButtons.forEach((btn) => {
       const isActive = btn.dataset.tab === tabName;
@@ -346,6 +436,7 @@
       toggleClass(page, 'active', page.id === `tab-${tabName}`);
     });
     toggleClass(gearBtn, 'active', tabName === 'settings');
+    toggleClass(bottomQuickBtn, 'active', tabName === 'quick');
 
     api.setActiveTab(tabName);
     if (state.expanded) {
@@ -360,13 +451,17 @@
   }
 
   // -------------------- Weather --------------------
-  function weatherIconSvg(icon) {
-    const common = 'viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6"';
+  function weatherIconSvg(icon, isDay) {
+    const common = 'viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"';
     switch (icon) {
       case 'clear':
         return `<svg ${common}><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>`;
+      case 'clear-night':
+        return `<svg ${common}><path d="M20 14.2A8 8 0 0 1 9.8 4 8.5 8.5 0 1 0 20 14.2z"/></svg>`;
       case 'partly-cloudy':
-        return `<svg ${common}><path d="M7 18h10a3 3 0 0 0 0-6 4.5 4.5 0 0 0-8.7-1A3.5 3.5 0 0 0 7 18z"/><path d="M9 7a3 3 0 0 1 5.2 1.2" /></svg>`;
+        return `<svg ${common}><path d="M7 18h10a3 3 0 0 0 0-6 4.5 4.5 0 0 0-8.7-1A3.5 3.5 0 0 0 7 18z"/><path d="M9 7a3 3 0 0 1 5.2 1.2"/></svg>`;
+      case 'partly-cloudy-night':
+        return `<svg ${common}><path d="M16 9.2A5 5 0 0 1 10.4 4a5.3 5.3 0 1 0 6.3 6.2"/><path d="M7 19h10a3 3 0 0 0 0-6 4.5 4.5 0 0 0-8.7-1A3.5 3.5 0 0 0 7 19z"/></svg>`;
       case 'fog':
         return `<svg ${common}><path d="M4 8h16M3 12h18M5 16h14"/></svg>`;
       case 'rain':
@@ -378,18 +473,34 @@
       case 'thunderstorm':
         return `<svg ${common}><path d="M7 14h9a3 3 0 0 0 0-6 4.5 4.5 0 0 0-8.7-1A3.5 3.5 0 0 0 7 14z"/><path d="M13 14l-2 4h3l-2 4"/></svg>`;
       default:
-        return `<svg ${common}><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>`;
+        return isDay === false
+          ? `<svg ${common}><path d="M20 14.2A8 8 0 0 1 9.8 4 8.5 8.5 0 1 0 20 14.2z"/></svg>`
+          : `<svg ${common}><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>`;
     }
   }
 
+  function formatTemp(tempC, unit) {
+    if (tempC === null || tempC === undefined || !Number.isFinite(Number(tempC))) return '--';
+    const c = Number(tempC);
+    const value = unit === 'F' ? Math.round(c * 9 / 5 + 32) : Math.round(c);
+    return `${value}°${unit === 'F' ? 'F' : 'C'}`;
+  }
+
   function renderWeather() {
-    if (!isTabVisible('home')) return;
-    const w = state.weather;
-    const city = ((w && w.city) || state.settings.city || '').trim();
+    if (!isTabVisible('more')) return;
+    const w = state.weather || {};
+    const s = state.settings || {};
+    const unit = s.weatherUnit === 'F' ? 'F' : 'C';
+    const city = ((w.city || s.city || '')).trim();
+
+    setText(weatherUnitBtn, unit === 'F' ? '°F' : '°C');
+    setAttr(weatherUnitBtn, 'title', unit === 'F' ? 'Switch to Celsius' : 'Switch to Fahrenheit');
+
     if (!city) {
-      weatherIcon.innerHTML = weatherIconSvg('unknown');
+      weatherIcon.innerHTML = weatherIconSvg('unknown', true);
       setText(weatherTemp, '--');
       weatherLabel.hidden = true;
+      weatherDetails.hidden = true;
       toggleClass(weatherSetCityBtn, 'show', true);
       setText(weatherCity, '');
       toggleClass(weatherOffline, 'show', false);
@@ -398,12 +509,107 @@
 
     weatherLabel.hidden = false;
     toggleClass(weatherSetCityBtn, 'show', false);
-    const hasReading = Boolean(w && w.configured && w.tempC !== null && w.tempC !== undefined);
-    weatherIcon.innerHTML = weatherIconSvg(hasReading ? (w.icon || 'unknown') : 'unknown');
-    setText(weatherTemp, hasReading ? `${w.tempC}°C` : '--');
+    const hasReading = Boolean(w.configured && w.tempC !== null && w.tempC !== undefined && Number.isFinite(Number(w.tempC)));
+    const isDay = typeof w.isDay === 'boolean' ? w.isDay : (s.weatherIsDay !== false);
+    let icon = hasReading ? (w.icon || 'unknown') : 'unknown';
+    if (!isDay && (icon === 'clear' || icon === 'unknown')) icon = 'clear-night';
+    else if (!isDay && icon === 'partly-cloudy') icon = 'partly-cloudy-night';
+
+    weatherIcon.innerHTML = weatherIconSvg(icon, isDay);
+    setText(weatherTemp, hasReading ? formatTemp(w.tempC, unit) : '--');
     setText(weatherLabel, hasReading ? (w.label || 'Weather') : '');
+    weatherDetails.hidden = !hasReading;
+    if (hasReading) {
+      setText(weatherFeelsLike, formatTemp(w.feelsLikeC, unit));
+      setText(weatherHumidity, w.humidity === null || w.humidity === undefined ? '--' : `${Math.round(Number(w.humidity))}%`);
+      setText(weatherWind, w.windKmh === null || w.windKmh === undefined ? '--' : `${Math.round(Number(w.windKmh))} km/h`);
+    }
     setText(weatherCity, city);
-    toggleClass(weatherOffline, 'show', Boolean(w && w.offline));
+    toggleClass(weatherOffline, 'show', Boolean(w.offline));
+  }
+
+  function showCityResults(message) {
+    cityResults.innerHTML = '';
+    if (message) {
+      const empty = document.createElement('div');
+      empty.className = 'city-result-empty';
+      empty.textContent = message;
+      cityResults.appendChild(empty);
+    }
+    cityResults.hidden = false;
+    if (citySearchHint) citySearchHint.hidden = true;
+  }
+
+  async function searchWeatherCity() {
+    const query = setCity.value.trim();
+    if (!query) {
+      showCityResults('Enter a city name');
+      return;
+    }
+    showCityResults('Searching...');
+    try {
+      const res = await api.searchCity(query);
+      const results = res && Array.isArray(res.results) ? res.results : [];
+      if (results.length === 0) {
+        showCityResults((res && res.error) || 'No match found');
+        return;
+      }
+      cityResults.innerHTML = '';
+      cityResults.hidden = false;
+      if (citySearchHint) citySearchHint.hidden = true;
+      results.slice(0, 5).forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'city-result-btn';
+        btn.title = [item.name, item.admin1, item.country].filter(Boolean).join(', ');
+
+        const name = document.createElement('span');
+        name.className = 'city-name';
+        name.textContent = item.name || 'Unknown';
+        const region = document.createElement('span');
+        region.className = 'city-region';
+        region.textContent = item.admin1 || '';
+        const country = document.createElement('span');
+        country.className = 'city-country';
+        country.textContent = item.country || '';
+
+        btn.appendChild(name);
+        btn.appendChild(region);
+        btn.appendChild(country);
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          chooseCityResult(item);
+        });
+        cityResults.appendChild(btn);
+      });
+    } catch (err) {
+      console.error('City search failed:', err);
+      showCityResults('Offline');
+    }
+  }
+
+  async function chooseCityResult(item) {
+    const partial = {
+      city: String(item.name || ''),
+      latitude: Number(item.latitude),
+      longitude: Number(item.longitude)
+    };
+    setTextValue(setCity, partial.city);
+    setTextValue(setLat, String(partial.latitude));
+    setTextValue(setLon, String(partial.longitude));
+    cityResults.hidden = true;
+    if (citySearchHint) citySearchHint.hidden = false;
+    try {
+      const next = await api.setSettings(partial);
+      if (next && typeof next === 'object') {
+        state.settings = { ...state.settings, ...next };
+        applySettingsToUi();
+        renderWeather();
+        showSavedIndicator();
+      }
+    } catch (err) {
+      console.error('Failed to save city:', err);
+    }
   }
 
   // -------------------- Battery --------------------
@@ -415,22 +621,28 @@
     setText(compactBatteryText, has ? `${pct}%` : '--%');
     const fillWidth = has ? Math.max(1.5, (14 * pct) / 100) : 10;
     setAttr(batteryFillMini, 'width', fillWidth.toFixed(1));
-    setAttr(batteryFillMini, 'fill', has ? (pct <= 20 ? '#ff8a8a' : 'currentColor') : 'currentColor');
+    setAttr(batteryFillMini, 'fill', has ? (pct <= 20 ? '#f87171' : 'currentColor') : 'currentColor');
 
-    if (!isTabVisible('home')) return;
+    setAttr(batteryTopRing, 'stroke-dasharray', has ? `${pct}, 100` : '0, 100');
+    setStyle(batteryTopRing, 'stroke', !has ? '#4ade80' : (pct <= 20 ? '#f87171' : (pct <= 40 ? '#fbbf24' : '#4ade80')));
+    setText(batteryTopText, has ? `${pct}%` : '--%');
+    setStyle(batteryTopBolt, 'display', has && b.isCharging ? 'block' : 'none');
+    setAttr(batteryTop, 'title', has ? (b.isCharging ? `Battery ${pct}% · Charging` : `Battery ${pct}%`) : 'Battery unavailable');
+
+    if (!isTabVisible('more')) return;
 
     if (has) {
       setAttr(batteryRing, 'stroke-dasharray', `${pct}, 100`);
-      let color = '#5dd6a2';
-      if (pct <= 20) color = '#ff6b6b';
-      else if (pct <= 40) color = '#f6c35c';
+      let color = '#4ade80';
+      if (pct <= 20) color = '#f87171';
+      else if (pct <= 40) color = '#fbbf24';
       setStyle(batteryRing, 'stroke', color);
       setText(batteryRingText, `${pct}%`);
       setText(batteryStatusText, b.isCharging ? 'Charging' : (pct >= 95 ? 'Full' : 'On battery'));
       setText(batteryChargeText, b.isCharging ? 'Power connected' : 'Power not connected');
     } else {
       setAttr(batteryRing, 'stroke-dasharray', '0, 100');
-      setStyle(batteryRing, 'stroke', '#5dd6a2');
+      setStyle(batteryRing, 'stroke', '#4ade80');
       setText(batteryRingText, '--');
       setText(batteryStatusText, 'No battery');
       setText(batteryChargeText, 'Desktop power');
@@ -439,11 +651,11 @@
 
   // -------------------- Bluetooth --------------------
   function renderBluetooth() {
-    if (!isTabVisible('home') && !isTabVisible('bluetooth')) return;
+    if (!isTabVisible('more') && !isTabVisible('bluetooth')) return;
     const devices = Array.isArray(state.bluetooth) ? state.bluetooth : [];
     const connected = devices.find((d) => d.connected);
 
-    if (isTabVisible('home')) {
+    if (isTabVisible('more')) {
       if (connected) {
         setText(btSummaryName, connected.name);
         setText(btSummaryState, 'Connected');
@@ -472,7 +684,7 @@
       return;
     }
 
-    devices.forEach((d) => {
+    devices.slice(0, 3).forEach((d) => {
       const item = document.createElement('div');
       item.className = 'bt-item';
 
@@ -491,7 +703,7 @@
   }
 
   // -------------------- Stats / charts --------------------
-  // One sample per second into fixed 60-value rings. Hidden tabs are not touched.
+  // One sample per second into fixed 60-value rings.
   function sampleCharts() {
     const s = state.stats;
     ringPush(netDownRing, Number(s.net && s.net.down) || 0);
@@ -512,6 +724,13 @@
       setText(netUp, `${up.toFixed(1)} KB/s`);
     }
 
+    setText(homeCpuValue, `${Math.round(cpu)}%`);
+    setText(homeRamValue, `${Math.round(ram)}%`);
+    setStyle(homeCpuBar, 'transform', `scaleX(${(cpu / 100).toFixed(3)})`);
+    setStyle(homeRamBar, 'transform', `scaleX(${(ram / 100).toFixed(3)})`);
+    setStyle(homeCpuBar, 'backgroundColor', colorForUsage(cpu));
+    setStyle(homeRamBar, 'backgroundColor', colorForUsage(ram));
+
     if (isTabVisible('performance')) {
       setText(cpuValue, `${Math.round(cpu)}%`);
       setText(ramValue, `${Math.round(ram)}%`);
@@ -531,8 +750,8 @@
       const downVals = ringValues(netDownRing);
       const upVals = ringValues(netUpRing);
       const netMax = Math.max(10, ...downVals, ...upVals);
-      setAttr(netSparkDown, 'd', valuesToPath(downVals, 120, 30, netMax));
-      setAttr(netSparkUp, 'd', valuesToPath(upVals, 120, 30, netMax));
+      setAttr(netSparkDown, 'd', valuesToPath(downVals, 120, 40, netMax));
+      setAttr(netSparkUp, 'd', valuesToPath(upVals, 120, 40, netMax));
     }
 
     if (showPerf) {
@@ -564,8 +783,14 @@
   // -------------------- Visualizer --------------------
   let visualizerRaf = null;
   let visualizerNodes = [];
-  let visualizerStyle = 'scales';
-  let visualizerSource = 'simulated';
+  let liveBands = null;
+  let lastGlowIntensity = 0;
+  const GLOW_COLORS = {
+    scales: '#7ea6ff',
+    bars: '#4ade80',
+    wave: '#fbbf24',
+    dots: '#ffffff'
+  };
 
   function hashString(str) {
     let h = 0;
@@ -582,9 +807,8 @@
   }
 
   function applyGradientCover(title) {
-    if (!albumArtImg) return;
-    albumArtImg.style.background = gradientCover(title);
-    albumArtImg.style.display = 'none';
+    if (heroArt) heroArt.style.background = gradientCover(title || '');
+    if (albumArtImg) albumArtImg.style.display = 'none';
   }
 
   function setAlbumArt(m, hasTrack) {
@@ -610,12 +834,13 @@
     if (style === 'scales') {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'vis');
+      svg.setAttribute('viewBox', '0 0 100 60');
       for (let c = 0; c < 10; c++) {
-        for (let r = 0; r < 10; r++) {
+        for (let r = 0; r < 6; r++) {
           const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
           circle.setAttribute('cx', String(c * 10 + 5));
           circle.setAttribute('cy', String(r * 10 + 5));
-          circle.setAttribute('r', '4');
+          circle.setAttribute('r', '3');
           circle.setAttribute('class', 'vis-circle');
           svg.appendChild(circle);
           visualizerNodes.push({ type: 'circle', el: circle, col: c, row: r });
@@ -625,9 +850,10 @@
     } else if (style === 'bars') {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'vis');
+      svg.setAttribute('viewBox', '0 0 100 60');
       for (let i = 0; i < 24; i++) {
         const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-        rect.setAttribute('x', String(i * 4 + 2));
+        rect.setAttribute('x', String(i * 4 + 1));
         rect.setAttribute('y', '0');
         rect.setAttribute('width', '3');
         rect.setAttribute('height', '4');
@@ -639,6 +865,7 @@
     } else if (style === 'wave') {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'vis');
+      svg.setAttribute('viewBox', '0 0 100 60');
       const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
       path.setAttribute('class', 'vis-wave');
       path.setAttribute('d', 'M0 30 L100 30');
@@ -648,11 +875,12 @@
     } else if (style === 'dots') {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('class', 'vis');
+      svg.setAttribute('viewBox', '0 0 100 60');
       for (let i = 0; i < 20; i++) {
         const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-        circle.setAttribute('cx', String(i * 5 + 5));
+        circle.setAttribute('cx', String(i * 5 + 3));
         circle.setAttribute('cy', '30');
-        circle.setAttribute('r', '3');
+        circle.setAttribute('r', '2.5');
         circle.setAttribute('class', 'vis-dot');
         svg.appendChild(circle);
         visualizerNodes.push({ type: 'dot', el: circle, i });
@@ -661,41 +889,73 @@
     }
   }
 
-  function animateVisualizer(now, dt) {
-    if (!visualizerNodes.length) return;
-    const playing = state.media && state.media.status === 'ok' && state.media.isPlaying;
+  function updateBorderGlow(level, playing) {
+    if (!island) return;
+    const s = state.settings || {};
+    const style = s.visualizerStyle || 'scales';
+    const active = Boolean(playing) && s.borderGlow !== false && style !== 'off';
+    const color = GLOW_COLORS[style] || GLOW_COLORS.scales;
+    const intensity = active ? clamp(0.35 + level * 0.65, 0.35, 1) : 0;
+    if (island.style.getPropertyValue('--glow-color') !== color) {
+      island.style.setProperty('--glow-color', color);
+    }
+    if (intensity !== lastGlowIntensity) {
+      lastGlowIntensity = intensity;
+      island.style.setProperty('--glow-intensity', intensity.toFixed(3));
+    }
+    toggleClass(compact, 'glow-off', !active);
+  }
+
+  function animateCompactVisualizer(t, amp) {
+    if (!compactVisualizer || compactVisualizer.children.length === 0) return 0;
+    const bars = compactVisualizer.children;
+    let total = 0;
+    for (let i = 0; i < bars.length; i++) {
+      const wave = Math.max(0, Math.sin(t * 3 + i * 0.6));
+      total += wave;
+      bars[i].style.height = `${Math.round((3 + wave * 13) * amp + 2)}px`;
+    }
+    return total / bars.length;
+  }
+
+  function animateVisualizer(now) {
+    const playing = Boolean(state.media && state.media.status === 'ok' && state.media.isPlaying);
     const t = now / 1000;
     const amp = playing ? 1 : 0.08;
+    const live = Array.isArray(liveBands) && liveBands.length > 0;
+    const bandAt = (i) => (live ? (liveBands[i % liveBands.length] || 0) : 0);
     for (const n of visualizerNodes) {
       if (n.type === 'circle') {
-        const wave = Math.sin(t * 2 + n.col * 0.4 + n.row * 0.3);
-        const scale = 0.4 + Math.max(0, wave) * 0.8 * amp;
+        const wave = live ? bandAt(n.col * 10 + n.row) / 255 : Math.sin(t * 2 + n.col * 0.4 + n.row * 0.3);
         n.el.setAttribute('r', String((0.4 + Math.max(0, wave) * 0.8) * amp + 0.3));
         n.el.setAttribute('opacity', String(0.25 + Math.max(0, wave) * 0.75 * amp + 0.1));
       } else if (n.type === 'bar') {
-        const wave = Math.sin(t * 3 + n.i * 0.5);
-        const h = (0.2 + Math.max(0, wave) * 0.8) * amp * 40;
+        const wave = live ? bandAt(n.i) / 255 : Math.sin(t * 3 + n.i * 0.5);
+        const h = (0.2 + Math.max(0, wave) * 0.8) * amp * 50;
         n.el.setAttribute('height', String(Math.max(2, h)));
         n.el.setAttribute('y', String(60 - Math.max(2, h)));
       } else if (n.type === 'wave') {
+        const avg = live ? liveBands.reduce((a, b) => a + b, 0) / (liveBands.length * 255) : 0;
         let d = '';
         for (let x = 0; x <= 100; x += 4) {
-          const y = 30 + Math.sin((x / 100) * Math.PI * 4 + t * 3) * 12 * amp;
+          const y = 30 + Math.sin((x / 100) * Math.PI * 4 + t * 3) * 12 * (0.2 + avg * 0.8) * amp;
           d += (x === 0 ? 'M' : 'L') + x + ' ' + y.toFixed(1) + ' ';
         }
         n.el.setAttribute('d', d);
       } else if (n.type === 'dot') {
-        const wave = Math.sin(t * 4 + n.i * 0.6);
+        const wave = live ? bandAt(n.i) / 255 : Math.sin(t * 4 + n.i * 0.6);
         n.el.setAttribute('opacity', String(0.2 + Math.max(0, wave) * 0.8 * amp + 0.1));
-        n.el.setAttribute('r', String((0.4 + Math.max(0, wave) * 0.8) * amp + 1.2));
+        n.el.setAttribute('r', String((0.4 + Math.max(0, wave) * 0.8) * amp + 1));
       }
     }
+    const level = animateCompactVisualizer(t, amp);
+    updateBorderGlow(level, playing);
   }
 
   function startVisualizerLoop() {
     if (visualizerRaf) return;
     const loop = (now) => {
-      animateVisualizer(now, 16);
+      animateVisualizer(now);
       visualizerRaf = requestAnimationFrame(loop);
     };
     visualizerRaf = requestAnimationFrame(loop);
@@ -708,20 +968,35 @@
     }
   }
 
+  function syncVisualizerLoop() {
+    const s = state.settings || {};
+    const playing = Boolean(state.media && state.media.status === 'ok' && state.media.isPlaying);
+    const style = s.visualizerStyle || 'scales';
+    const expandedVis = isTabVisible('music');
+    const compactVis = !state.expanded && playing && s.showCompactVisualizer !== false && style !== 'off';
+    const glowActive = !state.expanded && playing && s.borderGlow !== false && style !== 'off';
+    const wantLoop = !document.hidden && !island.classList.contains('window-hidden') &&
+      (expandedVis || compactVis || glowActive);
+
+    if (wantLoop) {
+      startVisualizerLoop();
+    } else {
+      stopVisualizerLoop();
+      updateBorderGlow(0, playing);
+    }
+  }
+
   function renderVisualizer() {
     const style = (state.settings && state.settings.visualizerStyle) || 'scales';
-    visualizerStyle = style;
-    buildVisualizer(style);
-    startVisualizerLoop();
+    if (isTabVisible('music')) buildVisualizer(style);
+    else visualizerNodes = [];
+    syncVisualizerLoop();
   }
 
   function showTabError(message) {
-    const title = document.getElementById('musicTitle');
-    const artist = document.getElementById('musicArtist');
-    const app = document.getElementById('musicApp');
-    if (title) title.textContent = 'Music error';
-    if (artist) artist.textContent = String(message || 'Unknown error');
-    if (app) app.textContent = '';
+    setText(musicTitle, 'Music error');
+    setText(musicArtist, String(message || 'Unknown error'));
+    setText(musicApp, '');
     forwardRendererError(message);
   }
 
@@ -740,16 +1015,7 @@
     const hasTrack = m.status === 'ok' && (m.title || m.artist);
     toggleClass(musicRight, 'is-empty', !hasTrack);
 
-    if (isTabVisible('music')) {
-      setAlbumArt(m, hasTrack);
-      try {
-        if ((state.settings && state.settings.visualizerStyle) !== 'off') renderVisualizer();
-      } catch (err) {
-        console.error('Visualizer failed:', err);
-        if (musicVisualizer) musicVisualizer.textContent = '';
-      }
-    }
-
+    setAlbumArt(m, hasTrack);
     toggleClass(compactMusicIcon, 'show', playing);
 
     const s = state.settings || {};
@@ -773,19 +1039,25 @@
       }
     }
 
-    if (!isTabVisible('music')) {
-      toggleClass(eqBars, 'playing', false);
-      return;
+    try {
+      renderVisualizer();
+    } catch (err) {
+      console.error('Visualizer failed:', err);
+      if (musicVisualizer) musicVisualizer.textContent = '';
     }
 
     if (hasTrack) {
       setText(musicTitle, m.title || 'Unknown title');
       setText(musicArtist, m.artist || 'Unknown artist');
-      setText(musicApp, m.app ? `Source: ${m.app}` : '');
+      setText(musicApp, m.app ? `· ${m.app}` : '');
+      setText(musicDetailTitle, m.title || 'Unknown title');
+      setText(musicSourceLabel, m.app ? `Source: ${m.app}` : 'Simulated visualizer');
     } else {
       setText(musicTitle, 'Nothing playing');
       setText(musicArtist, 'Play something on your PC');
       setText(musicApp, '');
+      setText(musicDetailTitle, 'Nothing playing');
+      setText(musicSourceLabel, 'Simulated visualizer');
     }
 
     const pos = Math.max(0, Number(m.position) || 0);
@@ -796,15 +1068,16 @@
     const pct = dur > 0 ? clamp((pos / dur) * 100, 0, 100) : 0;
     setStyle(musicProgressFill, 'transform', `scaleX(${(pct / 100).toFixed(3)})`);
 
-    toggleClass(eqBars, 'playing', playing);
+    btnPrev.disabled = !hasTrack;
+    btnPlayPause.disabled = !hasTrack;
+    btnNext.disabled = !hasTrack;
     iconPlay.style.display = playing ? 'none' : 'block';
     iconPause.style.display = playing ? 'block' : 'none';
   }
 
   // -------------------- Volume --------------------
   // Local gesture wins while dragging/scrolling and for 800ms after, and
-  // until the throttled write has been acknowledged. That stops the slider
-  // from jumping back to a stale worker reading.
+  // until the throttled write has been acknowledged.
   let volumeGesture = null;
   let pendingVolume = null;
   let volumeSendTimer = null;
@@ -908,6 +1181,29 @@
     return selected;
   }
 
+  function renderOutputCard() {
+    const selected = getSelectedAudioDevice();
+    const visible = selected ? getVisibleVolumeState(selected) : { volume: 0, muted: false };
+    const color = visible.muted ? '#f87171' : '#7ea6ff';
+    setAttr(outputRing, 'stroke-dasharray', selected ? `${visible.volume}, 100` : '0, 100');
+    setStyle(outputRing, 'stroke', color);
+    setText(outputRingText, selected ? `${visible.volume}%` : '--%');
+    setText(outputDeviceName, selected ? selected.name : 'No output device');
+    setAttr(outputDeviceCard, 'title', selected
+      ? `${selected.name} · ${visible.volume}%${visible.muted ? ' (muted)' : ''} · Scroll to change device`
+      : 'No output device');
+  }
+
+  function stepOutputDevice(dir) {
+    const devices = getAudioDevices();
+    if (devices.length === 0) return;
+    const current = getSelectedAudioDevice();
+    let index = devices.findIndex((d) => d.id === (current && current.id));
+    if (index < 0) index = 0;
+    const next = (index + dir + devices.length) % devices.length;
+    selectDevice(devices[next].id);
+  }
+
   // -------------------- Custom output device dropdown --------------------
   let dropdownOpen = false;
   let dropdownIndex = 0;
@@ -926,7 +1222,7 @@
   }
 
   function renderDropdownList(selected) {
-    const devices = getAudioDevices().slice(0, 4);
+    const devices = getAudioDevices().slice(0, 3);
     const sig = devices.map((d) => `${d.id}|${d.name}|${d.volume}|${d.muted ? 1 : 0}|${d.isDefault ? 1 : 0}`).join('||');
     if (dropdownSig !== sig) {
       dropdownSig = sig;
@@ -993,6 +1289,7 @@
     sendPendingVolume();
     state.selectedAudioDevice = id;
     volumeGesture = null;
+    renderOutputCard();
     renderAudio();
     api.audioCommand({ action: 'set-default', deviceId: id })
       .catch((err) => console.error('Failed to set default output:', err));
@@ -1032,6 +1329,7 @@
   }
 
   function renderAudio() {
+    renderOutputCard();
     if (!isTabVisible('volume')) return;
     const devices = getAudioDevices();
     const hasDevices = devices.length > 0;
@@ -1072,6 +1370,100 @@
     if (dropdownOpen) renderDropdownList(selected);
   }
 
+  // -------------------- Microphone --------------------
+  let micDropdownOpen = false;
+
+  function renderMic() {
+    const m = state.mic || {};
+    const available = m.status === 'ok';
+    btnMicMute.disabled = !available;
+    btnMicDevices.disabled = !available;
+    toggleClass(btnMicMute, 'muted', Boolean(m.muted));
+    setAttr(btnMicMute, 'aria-pressed', m.muted ? 'true' : 'false');
+    setAttr(btnMicMute, 'aria-label', m.muted ? 'Unmute microphone' : 'Mute microphone');
+    btnMicMute.title = available ? (m.muted ? `Unmute ${m.name || 'microphone'}` : `Mute ${m.name || 'microphone'}`) : 'Mic unavailable';
+    btnMicDevices.title = available ? (m.name || 'Microphone devices') : 'Mic unavailable';
+    setStyle(micIconOn, 'display', m.muted ? 'none' : 'block');
+    setStyle(micIconOff, 'display', m.muted ? 'block' : 'none');
+  }
+
+  function closeMicDropdown() {
+    micDropdownOpen = false;
+    micDeviceList.hidden = true;
+    setAttr(btnMicDevices, 'aria-expanded', 'false');
+  }
+
+  function renderMicDeviceList(res) {
+    const d = res && typeof res === 'object' ? res : {};
+    const devices = Array.isArray(d.devices) ? d.devices : [];
+    micDeviceList.innerHTML = '';
+
+    if (devices.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'mic-empty';
+      empty.textContent = d.status === 'ok' ? 'No microphone devices' : 'Mic unavailable';
+      micDeviceList.appendChild(empty);
+      return;
+    }
+
+    devices.slice(0, 3).forEach((dev) => {
+      const opt = document.createElement('button');
+      opt.type = 'button';
+      opt.className = 'mic-option';
+      opt.setAttribute('role', 'option');
+      opt.dataset.id = String(dev.id || '');
+      opt.dataset.default = dev.isDefault ? 'true' : 'false';
+      toggleClass(opt, 'active', Boolean(dev.isDefault));
+
+      const name = document.createElement('span');
+      name.className = 'mic-option-name';
+      name.textContent = String(dev.name || 'Microphone');
+      opt.appendChild(name);
+
+      const meta = document.createElement('span');
+      meta.className = 'mic-option-meta';
+      meta.textContent = dev.muted ? 'muted' : `${Number(dev.volume) || 0}%`;
+      opt.appendChild(meta);
+
+      opt.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeMicDropdown();
+        if (dev.isDefault) return;
+        api.micCommand({ command: 'set-default', deviceId: dev.id })
+          .catch((err) => console.error('Failed to set default mic:', err));
+      });
+      micDeviceList.appendChild(opt);
+    });
+  }
+
+  function openMicDropdown() {
+    if (!state.mic || state.mic.status !== 'ok') return;
+    micDropdownOpen = true;
+    micDeviceList.hidden = false;
+    setAttr(btnMicDevices, 'aria-expanded', 'true');
+    api.micCommand({ command: 'list' })
+      .then((res) => {
+        if (micDropdownOpen && res && res.ok && res.data) renderMicDeviceList(res.data);
+      })
+      .catch((err) => console.error('Failed to list microphones:', err));
+  }
+
+  async function toggleMicMute() {
+    if (!state.mic || state.mic.status !== 'ok') return;
+    const nextMuted = !state.mic.muted;
+    state.mic = { ...state.mic, muted: nextMuted };
+    renderMic();
+    try {
+      const res = await api.micCommand({ command: 'set-mute', value: nextMuted });
+      if (res && res.data) {
+        state.mic = { ...state.mic, ...res.data };
+        renderMic();
+      }
+    } catch (err) {
+      console.error('Failed to set microphone mute:', err);
+    }
+  }
+
   // -------------------- Quick settings --------------------
   function renderQuickSettings() {
     if (!isTabVisible('quick')) return;
@@ -1088,7 +1480,7 @@
       setAttr(item.el, 'aria-pressed', item.settingsOnly || value === null ? 'false' : on ? 'true' : 'false');
       const stateEl = item.el.querySelector('.qs-state');
       if (stateEl) {
-        if (item.settingsOnly) setText(stateEl, 'Windows settings');
+        if (item.settingsOnly) setText(stateEl, value === true ? 'On' : 'Unavailable');
         else setText(stateEl, value === null ? 'Unavailable' : (on ? 'On' : 'Off'));
       }
     });
@@ -1132,6 +1524,90 @@
   }
 
   // -------------------- Settings --------------------
+  const QUICK_APP_ICONS = [
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h7l2 2h9v11H3z"/><path d="M3 10h18"/></svg>',
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>',
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7v5l3.5 2"/><path d="M16 3h5v5"/></svg>',
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>',
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1 1 0 0 0 .2 1.1l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.1-.2 1 1 0 0 0-.6.9V20a2 2 0 0 1-4 0v-.1a1 1 0 0 0-.7-.9 1 1 0 0 0-1.1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0 .2-1.1 1 1 0 0 0-.9-.6H4a2 2 0 0 1 0-4h.1a1 1 0 0 0 .9-.7 1 1 0 0 0-.2-1.1l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.1.2h.1a1 1 0 0 0 .6-.9V4a2 2 0 0 1 4 0v.1a1 1 0 0 0 .6.9 1 1 0 0 0 1.1-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0-.2 1.1v.1a1 1 0 0 0 .9.6H20a2 2 0 0 1 0 4h-.1a1 1 0 0 0-.9.6z"/></svg>'
+  ];
+  let quickAppsDraft = [];
+  let quickAppsSavedSig = '';
+  let settingsPage = 1;
+
+  function getQuickApps() {
+    const apps = state.settings && Array.isArray(state.settings.quickApps) ? state.settings.quickApps : [];
+    return apps.slice(0, 5);
+  }
+
+  function renderQuickAppsBar() {
+    const apps = getQuickApps();
+    quickAppsBar.innerHTML = '';
+    apps.forEach((app, index) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'quick-app-btn';
+      btn.dataset.index = String(index);
+      btn.title = app.target || app.label;
+      btn.innerHTML = `${QUICK_APP_ICONS[index] || QUICK_APP_ICONS[4]}<span></span>`;
+      const span = btn.querySelector('span');
+      span.textContent = app.label || `App ${index + 1}`;
+      quickAppsBar.appendChild(btn);
+    });
+  }
+
+  function ensureQuickAppTargets() {
+    const apps = getQuickApps();
+    quickAppTargets.innerHTML = '';
+    apps.forEach((app, index) => {
+      const row = document.createElement('div');
+      row.className = 'quick-target-row';
+
+      const label = document.createElement('span');
+      label.className = 'quick-target-label';
+      label.textContent = app.label || `App ${index + 1}`;
+      label.title = label.textContent;
+
+      const input = document.createElement('input');
+      input.className = 'settings-input';
+      input.type = 'text';
+      input.dataset.index = String(index);
+      input.placeholder = 'File path or URL';
+      input.autocomplete = 'off';
+      input.value = app.target || '';
+      input.addEventListener('input', () => {
+        while (quickAppsDraft.length < apps.length) {
+          const src = getQuickApps()[quickAppsDraft.length];
+          quickAppsDraft.push({ label: src.label, target: src.target });
+        }
+        quickAppsDraft[index] = { label: apps[index].label, target: input.value.trim() };
+      });
+
+      row.appendChild(label);
+      row.appendChild(input);
+      quickAppTargets.appendChild(row);
+    });
+    quickAppsDraft = apps.map((item) => ({ label: item.label, target: item.target }));
+    quickAppsSavedSig = JSON.stringify(apps.map((item) => item.target || ''));
+  }
+
+  function syncQuickAppTargets() {
+    const apps = getQuickApps();
+    const rows = quickAppTargets.querySelectorAll('.quick-target-row');
+    if (rows.length !== apps.length) {
+      ensureQuickAppTargets();
+      return;
+    }
+    const sig = JSON.stringify(apps.map((item) => item.target || ''));
+    if (sig === quickAppsSavedSig) return;
+    quickAppsSavedSig = sig;
+    apps.forEach((app, index) => {
+      const input = rows[index].querySelector('input');
+      if (input && document.activeElement !== input) input.value = app.target || '';
+    });
+    quickAppsDraft = apps.map((item) => ({ label: item.label, target: item.target }));
+  }
+
   function setTextValue(input, value) {
     if (input.value !== value) input.value = value;
   }
@@ -1162,35 +1638,35 @@
   function applySettingsToUi() {
     const s = state.settings;
     toggleClass(stringLights, 'hidden', !s.lightsOn);
+    renderQuickAppsBar();
     if (!isTabVisible('settings')) return;
 
     const setVisualizer = document.getElementById('setVisualizer');
     const setAlbumArt = document.getElementById('setAlbumArt');
     const setCompactVisualizer = document.getElementById('setCompactVisualizer');
-    const setExpandedVisualizer = document.getElementById('setExpandedVisualizer');
-    const visualizerSource = document.getElementById('visualizerSource');
-
+    const setBorderGlowLocal = document.getElementById('setBorderGlow');
     if (setVisualizer) setVisualizer.value = s.visualizerStyle || 'scales';
     if (setAlbumArt) setAlbumArt.checked = s.showAlbumArt !== false;
     if (setCompactVisualizer) setCompactVisualizer.checked = s.showCompactVisualizer !== false;
-    if (setExpandedVisualizer) setExpandedVisualizer.checked = s.showExpandedVisualizer !== false;
-    if (visualizerSource) visualizerSource.textContent = 'Simulated';
-    const vs2 = document.getElementById('visualizerSource2');
-    if (vs2) vs2.textContent = 'Simulated';
+    if (setBorderGlowLocal) setBorderGlowLocal.checked = s.borderGlow !== false;
+    if (setFahrenheit) setFahrenheit.checked = s.weatherUnit === 'F';
+    if (setClock24Hour) setClock24Hour.checked = s.clock24Hour !== false;
+    updateClock();
+    syncVisualizerLoop();
 
     const page1 = document.getElementById('settingsPage1');
     const page2 = document.getElementById('settingsPage2');
-    const page3 = document.getElementById('settingsPage3');
-    if (page1 && page2 && page3) {
-      page1.classList.add('active');
-      page2.classList.remove('active');
-      page3.classList.remove('active');
+    if (page1 && page2) {
+      page1.classList.toggle('active', settingsPage === 1);
+      page2.classList.toggle('active', settingsPage === 2);
+      setText(document.getElementById('settingsPageLabel'), `${settingsPage} / 2`);
     }
 
     if (document.activeElement !== setCity) setTextValue(setCity, s.city || '');
     if (document.activeElement !== setLat) setTextValue(setLat, s.latitude === null || s.latitude === undefined ? '' : String(s.latitude));
     if (document.activeElement !== setLon) setTextValue(setLon, s.longitude === null || s.longitude === undefined ? '' : String(s.longitude));
     if (document.activeElement !== setHotkey) setTextValue(setHotkey, s.hotkey || 'Control+Alt+I');
+    if (document.activeElement !== setMicHotkey) setTextValue(setMicHotkey, s.micHotkey || 'Control+Alt+M');
 
     setHover.checked = Boolean(s.hoverToExpand);
     setLights.checked = Boolean(s.lightsOn);
@@ -1204,22 +1680,12 @@
     setAutoUpdate.checked = s.autoUpdate !== false;
     setAutoUpdate.disabled = !packaged;
 
+    syncQuickAppTargets();
+
     api.getVersion().then((v) => {
       const footer = document.getElementById('settingsFooter');
       if (footer) footer.textContent = 'Island v' + v;
     }).catch(() => {});
-
-    const btnCheckNow = document.getElementById('btnCheckNow');
-    if (btnCheckNow) {
-      btnCheckNow.onclick = async () => {
-        const st = await api.checkForUpdates();
-        updateStatusLine(st);
-      };
-    }
-    const btnRestartUpdate = document.getElementById('btnRestartUpdate');
-    if (btnRestartUpdate) {
-      btnRestartUpdate.onclick = () => api.installUpdate();
-    }
   }
 
   function parseOptionalNumber(value) {
@@ -1230,22 +1696,32 @@
   }
 
   async function saveSettingsFromForm() {
+    const setVisualizer = document.getElementById('setVisualizer');
+    const setAlbumArt = document.getElementById('setAlbumArt');
+    const setCompactVisualizer = document.getElementById('setCompactVisualizer');
+    const setBorderGlowLocal = document.getElementById('setBorderGlow');
+    const setAutoUpdate = document.getElementById('setAutoUpdate');
     const partial = {
       city: setCity.value.trim(),
       latitude: parseOptionalNumber(setLat.value),
       longitude: parseOptionalNumber(setLon.value),
+      weatherUnit: setFahrenheit && setFahrenheit.checked ? 'F' : 'C',
+      clock24Hour: setClock24Hour ? Boolean(setClock24Hour.checked) : true,
       hoverToExpand: Boolean(setHover.checked),
       lightsOn: Boolean(setLights.checked),
       hotkey: (setHotkey.value.trim() || 'Control+Alt+I'),
-      visualizerStyle: (document.getElementById('setVisualizer').value || 'scales'),
-      showAlbumArt: Boolean(document.getElementById('setAlbumArt').checked),
-      showCompactVisualizer: Boolean(document.getElementById('setCompactVisualizer').checked),
-      showExpandedVisualizer: Boolean(document.getElementById('setExpandedVisualizer').checked)
+      micHotkey: (setMicHotkey.value.trim() || 'Control+Alt+M'),
+      visualizerStyle: (setVisualizer.value || 'scales'),
+      borderGlow: setBorderGlowLocal ? Boolean(setBorderGlowLocal.checked) : true,
+      showAlbumArt: Boolean(setAlbumArt.checked),
+      showCompactVisualizer: Boolean(setCompactVisualizer.checked),
+      showExpandedVisualizer: state.settings.showExpandedVisualizer !== false,
+      quickApps: quickAppsDraft.length ? quickAppsDraft.map((item) => ({ label: item.label, target: item.target })) : getQuickApps()
     };
 
     if (state.settings.isPackaged) {
       partial.startWithWindows = Boolean(setStartWin.checked);
-      partial.autoUpdate = Boolean(document.getElementById('setAutoUpdate').checked);
+      partial.autoUpdate = Boolean(setAutoUpdate.checked);
     }
 
     try {
@@ -1254,6 +1730,7 @@
         state.settings = { ...state.settings, ...next };
         applySettingsToUi();
         renderWeather();
+        renderMedia();
         showSavedIndicator();
       }
     } catch (err) {
@@ -1401,6 +1878,15 @@
       renderMedia();
     });
 
+    api.onVisualizerData((data) => {
+      if (!Array.isArray(data)) return;
+      liveBands = data;
+      const src = document.getElementById('visualizerSource');
+      const src2 = document.getElementById('visualizerSource2');
+      if (src) src.textContent = 'Live audio';
+      if (src2) src2.textContent = 'Live audio';
+    });
+
     api.onAudio((payload) => {
       if (!payload || typeof payload !== 'object') return;
       if (volumeGesture && Array.isArray(payload.devices) && gestureBlocks(volumeGesture.deviceId)) {
@@ -1412,6 +1898,23 @@
       }
       state.audio = payload;
       renderAudio();
+    });
+
+    api.onMic((payload) => {
+      if (!payload || typeof payload !== 'object') return;
+      state.mic = {
+        status: typeof payload.status === 'string' ? payload.status : 'unavailable',
+        muted: Boolean(payload.muted),
+        level: clamp(Math.round(Number(payload.level) || 0), 0, 100),
+        name: typeof payload.name === 'string' ? payload.name : ''
+      };
+      renderMic();
+    });
+
+    api.onPin((payload) => {
+      state.pinned = Boolean(payload && payload.pinned);
+      toggleClass(pinBtn, 'active', state.pinned);
+      setAttr(pinBtn, 'aria-pressed', state.pinned ? 'true' : 'false');
     });
 
     api.onSystem((payload) => {
@@ -1436,6 +1939,7 @@
       state.settings = { ...state.settings, ...payload };
       applySettingsToUi();
       renderWeather();
+      renderMedia();
     });
 
     if (api.onUpdateStatus) {
@@ -1445,6 +1949,20 @@
     api.onToggle(() => toggleExpanded());
     api.onExpand(() => setExpanded(true, { openedByHover: false }));
     api.onCollapse(() => setExpanded(false, { openedByHover: false }));
+
+    if (api.onWindowHidden) {
+      api.onWindowHidden(() => {
+        toggleClass(island, 'window-hidden', true);
+        syncVisualizerLoop();
+      });
+    }
+    if (api.onWindowVisible) {
+      api.onWindowVisible(() => {
+        toggleClass(island, 'window-hidden', false);
+        updateClock();
+        syncVisualizerLoop();
+      });
+    }
   }
 
   // -------------------- Events --------------------
@@ -1452,39 +1970,77 @@
     const setVisualizer = document.getElementById('setVisualizer');
     const setAlbumArt = document.getElementById('setAlbumArt');
     const setCompactVisualizer = document.getElementById('setCompactVisualizer');
-    const setExpandedVisualizer = document.getElementById('setExpandedVisualizer');
-    const btnPrev = document.getElementById('btnPrev');
-    const btnNext = document.getElementById('btnNext');
+    const btnCheckNow = document.getElementById('btnCheckNow');
+    const btnRestartUpdate = document.getElementById('btnRestartUpdate');
 
-    const showSettingsPage = (page) => {
+    function showSettingsPage(page) {
+      settingsPage = clamp(page, 1, 2);
       const p1 = document.getElementById('settingsPage1');
       const p2 = document.getElementById('settingsPage2');
-      const p3 = document.getElementById('settingsPage3');
       const label = document.getElementById('settingsPageLabel');
-      if (!p1 || !p2 || !p3) return;
-      const idx = Math.max(1, Math.min(3, page));
-      p1.classList.toggle('active', idx === 1);
-      p2.classList.toggle('active', idx === 2);
-      p3.classList.toggle('active', idx === 3);
-      if (label) label.textContent = `${idx} / 3`;
-    };
+      if (p1 && p2) {
+        p1.classList.toggle('active', settingsPage === 1);
+        p2.classList.toggle('active', settingsPage === 2);
+      }
+      if (label) label.textContent = `${settingsPage} / 2`;
+    }
 
-    if (btnPrev) btnPrev.onclick = () => showSettingsPage(1);
-    if (btnNext) btnNext.onclick = () => showSettingsPage(2);
-    if (setVisualizer) setVisualizer.onchange = () => {
+    if (btnSettingsPrev) btnSettingsPrev.addEventListener('click', (e) => { e.stopPropagation(); showSettingsPage(1); });
+    if (btnSettingsNext) btnSettingsNext.addEventListener('click', (e) => { e.stopPropagation(); showSettingsPage(2); });
+    if (btnCheckNow) btnCheckNow.addEventListener('click', async () => {
+      const st = await api.checkForUpdates();
+      updateStatusLine(st);
+    });
+    if (btnRestartUpdate) btnRestartUpdate.addEventListener('click', () => api.installUpdate());
+
+    if (setVisualizer) setVisualizer.addEventListener('change', () => {
       api.setSettings({ visualizerStyle: setVisualizer.value }).catch(() => {});
       renderVisualizer();
-    };
-    if (setAlbumArt) setAlbumArt.onchange = () => {
+      syncVisualizerLoop();
+    });
+    if (setAlbumArt) setAlbumArt.addEventListener('change', () => {
       api.setSettings({ showAlbumArt: Boolean(setAlbumArt.checked) }).catch(() => {});
       renderMedia();
-    };
-    if (setCompactVisualizer) setCompactVisualizer.onchange = () => {
+    });
+    if (setCompactVisualizer) setCompactVisualizer.addEventListener('change', () => {
       api.setSettings({ showCompactVisualizer: Boolean(setCompactVisualizer.checked) }).catch(() => {});
-    };
-    if (setExpandedVisualizer) setExpandedVisualizer.onchange = () => {
-      api.setSettings({ showExpandedVisualizer: Boolean(setExpandedVisualizer.checked) }).catch(() => {});
-    };
+      syncVisualizerLoop();
+    });
+    if (setBorderGlow) setBorderGlow.addEventListener('change', () => {
+      api.setSettings({ borderGlow: Boolean(setBorderGlow.checked) }).catch(() => {});
+      syncVisualizerLoop();
+    });
+    if (setFahrenheit) setFahrenheit.addEventListener('change', () => {
+      const weatherUnit = setFahrenheit.checked ? 'F' : 'C';
+      state.settings = { ...state.settings, weatherUnit };
+      api.setSettings({ weatherUnit }).catch(() => {});
+      renderWeather();
+    });
+    if (setClock24Hour) setClock24Hour.addEventListener('change', () => {
+      const clock24Hour = Boolean(setClock24Hour.checked);
+      state.settings = { ...state.settings, clock24Hour };
+      api.setSettings({ clock24Hour }).catch(() => {});
+      updateClock(true);
+    });
+    if (btnCityFind) btnCityFind.addEventListener('click', (e) => {
+      e.stopPropagation();
+      searchWeatherCity();
+    });
+    if (setCity) setCity.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        searchWeatherCity();
+      }
+    });
+    if (weatherUnitBtn) weatherUnitBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const weatherUnit = state.settings.weatherUnit === 'F' ? 'C' : 'F';
+      state.settings = { ...state.settings, weatherUnit };
+      if (setFahrenheit) setFahrenheit.checked = weatherUnit === 'F';
+      api.setSettings({ weatherUnit }).catch(() => {});
+      renderWeather();
+    });
 
     island.addEventListener('pointerenter', onIslandPointerEnter);
     island.addEventListener('pointerleave', onIslandPointerLeave);
@@ -1510,11 +2066,25 @@
       e.stopPropagation();
       switchTab(state.activeTab === 'settings' ? 'home' : 'settings');
     });
-
-    weatherSetCityBtn.addEventListener('click', (e) => {
+    pinBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      switchTab('settings');
+      api.togglePin().then((res) => {
+        if (res && typeof res.pinned === 'boolean') {
+          state.pinned = res.pinned;
+          toggleClass(pinBtn, 'active', state.pinned);
+          setAttr(pinBtn, 'aria-pressed', state.pinned ? 'true' : 'false');
+        }
+      }).catch(() => {});
     });
+    powerBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      api.quitApp().catch(() => {});
+    });
+    heroMusicBtn.addEventListener('click', (e) => { e.stopPropagation(); switchTab('music'); });
+    shortcutQuickBtn.addEventListener('click', (e) => { e.stopPropagation(); switchTab('quick'); });
+    bottomQuickBtn.addEventListener('click', (e) => { e.stopPropagation(); switchTab('quick'); });
+    weatherSetCityBtn.addEventListener('click', (e) => { e.stopPropagation(); switchTab('settings'); });
+    moreOpenLogs.addEventListener('click', (e) => { e.stopPropagation(); api.openLogs(); });
 
     btnPrev.addEventListener('click', (e) => { e.stopPropagation(); api.mediaCommand('previous'); });
     btnNext.addEventListener('click', (e) => { e.stopPropagation(); api.mediaCommand('next'); });
@@ -1524,18 +2094,22 @@
       api.mediaCommand(playing ? 'pause' : 'play');
     });
 
-    // Wheel over the closed device button steps to the previous/next output.
+    // Output card wheel and closed device button share the same device step.
+    outputDeviceCard.addEventListener('wheel', (e) => {
+      if (getAudioDevices().length === 0) return;
+      e.preventDefault();
+      stepOutputDevice(e.deltaY < 0 ? -1 : 1);
+    }, { passive: false });
+    outputDeviceCard.addEventListener('click', (e) => {
+      e.stopPropagation();
+      switchTab('volume');
+    });
+
     volumeDevice.addEventListener('wheel', (e) => {
       if (dropdownOpen) return;
-      const devices = getAudioDevices();
-      if (devices.length === 0) return;
+      if (getAudioDevices().length === 0) return;
       e.preventDefault();
-      const current = getSelectedAudioDevice();
-      let index = devices.findIndex((d) => d.id === (current && current.id));
-      if (index < 0) index = 0;
-      const dir = e.deltaY < 0 ? -1 : 1;
-      const next = (index + dir + devices.length) % devices.length;
-      selectDevice(devices[next].id);
+      stepOutputDevice(e.deltaY < 0 ? -1 : 1);
     }, { passive: false });
 
     volumeDevice.addEventListener('click', (e) => {
@@ -1544,9 +2118,19 @@
     });
     volumeDevice.addEventListener('keydown', handleDropdownKeys);
     volumeDeviceList.addEventListener('keydown', handleDropdownKeys);
+
+    btnMicMute.addEventListener('click', (e) => { e.stopPropagation(); toggleMicMute(); });
+    btnMicDevices.addEventListener('click', (e) => {
+      e.stopPropagation();
+      micDropdownOpen ? closeMicDropdown() : openMicDropdown();
+    });
+
     document.addEventListener('click', (e) => {
       if (dropdownOpen && !volumeDeviceWrap.contains(e.target) && !volumeDeviceList.contains(e.target)) {
         closeDropdown();
+      }
+      if (micDropdownOpen && !e.target.closest('.mic-dropdown-wrap')) {
+        closeMicDropdown();
       }
     });
 
@@ -1575,7 +2159,6 @@
     volumeSlider.addEventListener('wheel', (e) => {
       e.preventDefault();
       const step = e.shiftKey ? 1 : 2;
-      // Pixel mode: one mouse notch is about 100 units. Line/page modes are one notch each.
       if (e.deltaMode !== 0) {
         const dir = e.deltaY < 0 ? 1 : (e.deltaY > 0 ? -1 : 0);
         if (dir) setVolumeImmediate(Number(volumeSlider.value) + dir * step);
@@ -1640,16 +2223,25 @@
       const recording = btnRecord.dataset.recording === 'true';
       if (recording) {
         btnRecord.dataset.recording = 'false';
-        btnRecord.innerHTML = '<span class="camera-btn-icon record-dot"></span>Record';
+        toggleClass(btnRecord, 'recording', false);
+        setAttr(btnRecord, 'aria-pressed', 'false');
         setText(cameraStatus, 'Recording stopped (visual demo).');
       } else {
         btnRecord.dataset.recording = 'true';
-        btnRecord.innerHTML = '<span class="camera-btn-icon record-dot" style="background:#fff; box-shadow:none;"></span>Stop';
+        toggleClass(btnRecord, 'recording', true);
+        setAttr(btnRecord, 'aria-pressed', 'true');
         setText(cameraStatus, 'Recording... (visual demo).');
       }
       window.setTimeout(() => {
         if (btnRecord.dataset.recording !== 'true') setText(cameraStatus, 'Visual demo only.');
       }, 1500);
+    });
+
+    quickAppsBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('.quick-app-btn');
+      if (!btn) return;
+      e.stopPropagation();
+      api.openQuickApp(Number(btn.dataset.index)).catch(() => {});
     });
 
     btnSaveSettings.addEventListener('click', (e) => {
@@ -1668,6 +2260,10 @@
           closeDropdown();
           return;
         }
+        if (micDropdownOpen) {
+          closeMicDropdown();
+          return;
+        }
         if (state.expanded) setExpanded(false, { openedByHover: false });
       }
     });
@@ -1675,13 +2271,14 @@
 
   // -------------------- Init --------------------
   function markStaggerItems() {
-    document.querySelectorAll('#tab-home .home-card').forEach((el) => el.classList.add('stagger-item'));
-    document.querySelectorAll('#tab-music .music-top, #tab-music .music-progress, #tab-music .music-controls').forEach((el) => el.classList.add('stagger-item'));
+    document.querySelectorAll('#tab-home .dash-card').forEach((el) => el.classList.add('stagger-item'));
+    document.querySelectorAll('#tab-music .music-detail-card').forEach((el) => el.classList.add('stagger-item'));
     document.querySelectorAll('#tab-quick .qs-tile').forEach((el) => el.classList.add('stagger-item'));
     document.querySelectorAll('#tab-bluetooth .bt-list-header, #tab-bluetooth .bt-list').forEach((el) => el.classList.add('stagger-item'));
-    document.querySelectorAll('#tab-camera .camera-preview, #tab-camera .camera-actions, #tab-camera .camera-status').forEach((el) => el.classList.add('stagger-item'));
+    document.querySelectorAll('#tab-more .more-card').forEach((el) => el.classList.add('stagger-item'));
+    document.querySelectorAll('#tab-volume .volume-card').forEach((el) => el.classList.add('stagger-item'));
     document.querySelectorAll('#tab-performance .perf-block').forEach((el) => el.classList.add('stagger-item'));
-    document.querySelectorAll('#tab-settings .settings-row, #tab-settings .settings-actions').forEach((el) => el.classList.add('stagger-item'));
+    document.querySelectorAll('#tab-settings .settings-col').forEach((el) => el.classList.add('stagger-item'));
   }
 
   async function loadInitialSettings() {
@@ -1697,37 +2294,51 @@
     }
   }
 
-  let clockTimer = null;
-
   function startClock() {
     updateClock();
     if (clockTimer) return;
-    clockTimer = window.setInterval(updateClock, 1000);
+    const scheduleNextMinute = () => {
+      const now = new Date();
+      const delay = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 15;
+      clockTimer = window.setTimeout(() => {
+        clockTimer = null;
+        updateClock();
+        scheduleNextMinute();
+      }, delay);
+    };
+    scheduleNextMinute();
   }
 
   function stopClock() {
     if (!clockTimer) return;
-    window.clearInterval(clockTimer);
+    window.clearTimeout(clockTimer);
     clockTimer = null;
   }
 
   function onVisibilityChange() {
+    toggleClass(island, 'window-hidden', Boolean(document.hidden));
     if (document.hidden) {
       stopClock();
       stopChartTimer();
+      stopVisualizerLoop();
     } else {
       startClock();
       startChartTimer();
+      syncVisualizerLoop();
     }
   }
 
   function init() {
     try {
       markStaggerItems();
+      ensureQuickAppTargets();
+      renderQuickAppsBar();
       wireEvents();
       wireIpc();
       renderBattery();
       renderMedia();
+      renderOutputCard();
+      renderMic();
       document.addEventListener('visibilitychange', onVisibilityChange);
       if (!document.hidden) {
         startClock();

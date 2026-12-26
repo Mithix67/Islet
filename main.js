@@ -1,6 +1,11 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, globalShortcut, screen, shell, nativeImage, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, globalShortcut, screen, shell, nativeImage, Notification, dialog, session } = require('electron');
+const { spawn } = require('child_process');
 const path = require('path');
 const si = require('systeminformation');
+
+session.setDisplayMediaRequestHandler((_request, callback) => {
+  callback({ audio: 'loopback', video: false });
+});
 const logger = require('./logger');
 const settingsStore = require('./settings');
 const { createWorkerManager } = require('./workers');
@@ -16,6 +21,8 @@ if (!gotLock) {
 let mainWindow = null;
 let tray = null;
 let currentHotkey = null;
+let currentMicHotkey = null;
+let isPinned = true;
 let isQuitting = false;
 let isExpandedState = false;
 let updateReady = false;
@@ -23,27 +30,41 @@ let activeTab = 'home';
 let isWindowVisible = false;
 let networkInterfaceName = null;
 
-const WINDOW_WIDTH = 720;
-const WINDOW_HEIGHT = 640;
+const WINDOW_WIDTH = 780;
+const WINDOW_HEIGHT = 420;
 
 let lastStats = { cpu: 0, ram: 0, net: { down: 0, up: 0 }, offline: false };
 let lastBattery = { hasBattery: false, percent: null, isCharging: false };
 let lastBluetooth = [];
-let lastWeather = { configured: false, city: '', tempC: null, label: '', icon: 'unknown', offline: false };
+let lastWeather = {
+  configured: false,
+  city: '',
+  tempC: null,
+  feelsLikeC: null,
+  humidity: null,
+  windKmh: null,
+  isDay: true,
+  label: '',
+  icon: 'unknown',
+  offline: false
+};
 let lastMedia = { status: 'none' };
 let lastAudio = { status: 'ok', defaultId: null, devices: [], loading: true };
+let lastMic = { status: 'unavailable', muted: false, level: 0, name: '' };
 let audioCache = { loaded: false, defaultId: null, devices: [], updatedAt: 0 };
 let audioCacheTimer = null;
 let lastQuick = { wifi: null, bluetooth: null, dnd: false, nightLight: null };
 let lastSentStats = null;
 let lastMediaSig = '';
 let updaterHandle = null;
+let captureWindow = null;
 
 const pollTimers = Object.create(null);
 let mediaBackoffMs = 1000;
 let mediaPolling = false;
 let audioPolling = false;
 let systemPolling = false;
+let micPolling = false;
 
 function getScriptPath(scriptName) {
   const base = path.join(__dirname, 'scripts', scriptName);
@@ -105,6 +126,19 @@ function getSettingsForRenderer() {
   return { ...settingsStore.get(), isPackaged: app.isPackaged };
 }
 
+function createCaptureWindow() {
+  if (captureWindow) return;
+  captureWindow = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'capture-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  captureWindow.loadFile(path.join(__dirname, 'capture.html'));
+}
+
 function createWindow() {
   const pos = getWindowPosition();
 
@@ -141,10 +175,12 @@ function createWindow() {
   });
 
   mainWindow.on('show', () => {
+    sendToRenderer('ui:visible');
     startAllPolling();
   });
 
   mainWindow.on('hide', () => {
+    sendToRenderer('ui:hidden');
     stopAllPolling();
   });
 
@@ -188,6 +224,8 @@ function createWindow() {
     sendToRenderer('audio', lastAudio);
     sendToRenderer('system', lastQuick);
     sendToRenderer('media', lastMedia);
+    sendToRenderer('mic', lastMic);
+    sendToRenderer('ui:pin', { pinned: isPinned });
   });
 }
 
@@ -382,6 +420,78 @@ function registerHotkey(hotkey) {
   }
 }
 
+function normalizeMicPayload(data) {
+  const d = data && typeof data === 'object' ? data : {};
+  return {
+    status: typeof d.status === 'string' ? d.status : 'error',
+    muted: Boolean(d.muted),
+    level: Math.min(100, Math.max(0, Math.round(Number(d.level) || 0))),
+    name: typeof d.name === 'string' ? d.name : '',
+    devices: Array.isArray(d.devices) ? d.devices : undefined,
+    defaultId: typeof d.defaultId === 'string' ? d.defaultId : undefined
+  };
+}
+
+async function sendMicCommand(payload) {
+  const p = payload && typeof payload === 'object' ? payload : {};
+  const command = ['get', 'set-mute', 'list', 'set-default'].includes(p.command) ? p.command : 'get';
+  const req = { action: 'mic', command };
+  if (command === 'set-mute') {
+    if (typeof p.value !== 'boolean') return { ok: false, data: lastMic };
+    req.value = p.value;
+  } else if (command === 'set-default') {
+    if (typeof p.deviceId !== 'string' || !p.deviceId) return { ok: false, data: lastMic };
+    req.deviceId = p.deviceId;
+  }
+  try {
+    const res = await workers.request('audio', req);
+    if (!res || typeof res.status !== 'string') return { ok: false, data: lastMic };
+    lastMic = normalizeMicPayload(res);
+    sendToRenderer('mic', lastMic);
+    return { ok: lastMic.status === 'ok' || lastMic.status === 'unavailable', data: lastMic };
+  } catch (err) {
+    logger.log('warn', `Mic command failed: ${err.message}`);
+    return { ok: false, data: lastMic };
+  }
+}
+
+async function toggleMicMute() {
+  const current = await sendMicCommand({ command: 'get' });
+  const muted = Boolean(current.data && current.data.muted);
+  return sendMicCommand({ command: 'set-mute', value: !muted });
+}
+
+function registerMicHotkey(hotkey) {
+  const next = (hotkey || '').trim() || 'Control+Alt+M';
+  if (currentMicHotkey) {
+    try {
+      globalShortcut.unregister(currentMicHotkey);
+    } catch (err) {
+      // ignore
+    }
+    currentMicHotkey = null;
+  }
+  try {
+    const ok = globalShortcut.register(next, () => {
+      toggleMicMute().catch((err) => {
+        logger.log('warn', `Mic hotkey toggle failed: ${err.message}`);
+      });
+    });
+    if (!ok) {
+      logger.log('warn', `Mic hotkey registration failed for: ${next}`);
+      showHotkeyNotification(next);
+      return false;
+    }
+    currentMicHotkey = next;
+    logger.log('info', `Mic hotkey registered: ${next}`);
+    return true;
+  } catch (err) {
+    logger.log('error', `Mic hotkey registration error for ${next}: ${err.message}`);
+    showHotkeyNotification(next);
+    return false;
+  }
+}
+
 function setupIpc() {
   ipcMain.on('ui:interactive', (_event, value) => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
@@ -416,6 +526,70 @@ function setupIpc() {
     settingsStore.update({ pillX: x, pillY: y });
   });
 
+  ipcMain.handle('ui:pin', () => {
+    isPinned = !isPinned;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      try {
+        mainWindow.setAlwaysOnTop(isPinned, 'screen-saver');
+      } catch (err) {
+        logger.log('warn', `Failed to set always-on-top: ${err.message}`);
+      }
+    }
+    sendToRenderer('ui:pin', { pinned: isPinned });
+    return { pinned: isPinned };
+  });
+
+  ipcMain.handle('mic:command', (_event, payload) => {
+    return sendMicCommand(payload);
+  });
+
+  ipcMain.handle('quick-app:open', (_event, index) => {
+    const apps = settingsStore.get().quickApps;
+    const item = Array.isArray(apps) ? apps[Number(index)] : null;
+    if (!item || typeof item.target !== 'string' || !item.target.trim()) {
+      return { ok: false };
+    }
+    const target = item.target.trim();
+    try {
+      if (/^[A-Za-z]:[\\/]/.test(target)) {
+        shell.openPath(target).catch((err) => {
+          logger.log('warn', `Failed to open quick app path: ${err.message}`);
+        });
+      } else if (/^[a-z][a-z0-9+.-]*:/i.test(target)) {
+        shell.openExternal(target).catch((err) => {
+          logger.log('warn', `Failed to open quick app URL: ${err.message}`);
+        });
+      } else {
+        const child = spawn(target, [], { detached: true, stdio: 'ignore', windowsHide: false });
+        child.on('error', (err) => {
+          logger.log('warn', `Failed to launch quick app ${target}: ${err.message}`);
+        });
+        child.unref();
+      }
+      return { ok: true };
+    } catch (err) {
+      logger.log('warn', `Failed to open quick app: ${err.message}`);
+      return { ok: false };
+    }
+  });
+
+  ipcMain.handle('app:quit', async () => {
+    const result = await dialog.showMessageBox(mainWindow, {
+      type: 'question',
+      buttons: ['Cancel', 'Quit Island'],
+      defaultId: 0,
+      cancelId: 0,
+      message: 'Quit Island?',
+      detail: 'Island will close and stop running in the tray.'
+    });
+    if (result.response === 1) {
+      isQuitting = true;
+      app.quit();
+      return { ok: true };
+    }
+    return { ok: false };
+  });
+
   ipcMain.on('media:command', (_event, cmd) => {
     const allowed = ['play', 'pause', 'next', 'previous'];
     if (!allowed.includes(cmd)) return;
@@ -435,11 +609,22 @@ function setupIpc() {
 
   ipcMain.handle('settings:set', (_event, partial) => {
     const safePartial = (partial && typeof partial === 'object') ? partial : {};
+    if (Array.isArray(safePartial.quickApps)) {
+      const defaults = settingsStore.DEFAULTS.quickApps;
+      safePartial.quickApps = safePartial.quickApps.slice(0, 5).map((item, i) => ({
+        label: String((item && item.label) || defaults[i].label),
+        target: String((item && item.target) || defaults[i].target)
+      }));
+    }
     const before = settingsStore.get();
     const next = settingsStore.update(safePartial);
 
     if (Object.prototype.hasOwnProperty.call(safePartial, 'hotkey') && safePartial.hotkey !== before.hotkey) {
       registerHotkey(next.hotkey);
+    }
+
+    if (Object.prototype.hasOwnProperty.call(safePartial, 'micHotkey') && safePartial.micHotkey !== before.micHotkey) {
+      registerMicHotkey(next.micHotkey);
     }
 
     if (Object.prototype.hasOwnProperty.call(safePartial, 'startWithWindows') && safePartial.startWithWindows !== before.startWithWindows) {
@@ -461,6 +646,10 @@ function setupIpc() {
     sendToRenderer('settings', payload);
     updateTrayMenu();
     return payload;
+  });
+
+  ipcMain.handle('weather:search', (_event, query) => {
+    return searchWeatherCity(query);
   });
 
   ipcMain.handle('audio:command', async (_event, payload) => {
@@ -586,6 +775,10 @@ function setupIpc() {
     logger.log('error', `Renderer error: ${message}`);
     return { ok: true };
   });
+
+  ipcMain.on('capture:data', (_event, data) => {
+    if (Array.isArray(data)) sendToRenderer('visualizer:data', data);
+  });
 }
 
 // -------------------- POLL SCHEDULING --------------------
@@ -617,6 +810,12 @@ function reconfigurePolls() {
   scheduleMedia(0);
   arm('stats', pollStats, isExpandedState ? 3000 : 5000);
 
+  if (isExpandedState) {
+    arm('mic', pollMic, 3000);
+  } else {
+    disarm('mic');
+  }
+
   if (isExpandedState && activeTab === 'volume') {
     scheduleAudioRefresh();
   } else {
@@ -640,6 +839,7 @@ function startAllPolling() {
   });
   pollBattery();
   pollBluetooth();
+  pollMic();
   refreshWeather().catch((err) => {
     logger.log('warn', `Initial weather refresh failed: ${err.message}`);
   });
@@ -658,6 +858,7 @@ function stopAllPolling() {
   mediaPolling = false;
   audioPolling = false;
   systemPolling = false;
+  micPolling = false;
   mediaBackoffMs = 1000;
 }
 
@@ -768,16 +969,64 @@ async function pollBluetooth() {
 
 // -------------------- WEATHER --------------------
 
-function mapWeatherCode(code) {
+async function fetchWeatherJson(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(url, { method: 'GET', signal: controller.signal });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function finiteOrNull(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function mapWeatherCode(code, isDay) {
   const n = Number(code);
-  if (n === 0) return { label: 'Clear', icon: 'clear' };
-  if (n >= 1 && n <= 3) return { label: 'Partly cloudy', icon: 'partly-cloudy' };
+  const night = isDay === false;
+  if (n === 0) return { label: 'Clear', icon: night ? 'clear-night' : 'clear' };
+  if (n >= 1 && n <= 3) return { label: 'Partly cloudy', icon: night ? 'partly-cloudy-night' : 'partly-cloudy' };
   if (n >= 45 && n <= 48) return { label: 'Fog', icon: 'fog' };
   if (n >= 51 && n <= 67) return { label: 'Rain', icon: 'rain' };
   if (n >= 71 && n <= 77) return { label: 'Snow', icon: 'snow' };
   if (n >= 80 && n <= 82) return { label: 'Showers', icon: 'showers' };
   if (n >= 95 && n <= 99) return { label: 'Thunderstorm', icon: 'thunderstorm' };
-  return { label: 'Unknown', icon: 'unknown' };
+  return { label: 'Unknown', icon: night ? 'clear-night' : 'unknown' };
+}
+
+async function searchWeatherCity(query) {
+  const name = String(query || '').trim();
+  if (!name) {
+    return { ok: false, results: [], error: 'Enter a city name' };
+  }
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=5`;
+  try {
+    const data = await fetchWeatherJson(url);
+    const raw = data && Array.isArray(data.results) ? data.results : [];
+    const results = raw
+      .map((item) => ({
+        name: String((item && item.name) || ''),
+        admin1: typeof (item && item.admin1) === 'string' ? item.admin1 : '',
+        country: typeof (item && item.country) === 'string' ? item.country : '',
+        latitude: finiteOrNull(item && item.latitude),
+        longitude: finiteOrNull(item && item.longitude)
+      }))
+      .filter((item) => item.name && item.latitude !== null && item.longitude !== null)
+      .slice(0, 5);
+    if (results.length === 0) {
+      return { ok: true, results: [], error: 'No match found' };
+    }
+    return { ok: true, results };
+  } catch (err) {
+    logger.log('warn', `City search failed: ${err.message}`);
+    return { ok: false, results: [], error: 'Offline' };
+  }
 }
 
 async function refreshWeather() {
@@ -788,29 +1037,46 @@ async function refreshWeather() {
 
   const hasCoords = typeof lat === 'number' && Number.isFinite(lat) && typeof lon === 'number' && Number.isFinite(lon);
   if (!hasCoords) {
-    lastWeather = { configured: false, city, tempC: null, label: '', icon: 'unknown', offline: false };
+    lastWeather = {
+      configured: false,
+      city,
+      tempC: null,
+      feelsLikeC: null,
+      humidity: null,
+      windKmh: null,
+      isDay: s.weatherIsDay !== false,
+      label: '',
+      icon: 'unknown',
+      offline: false
+    };
     sendToRenderer('weather', lastWeather);
     arm('weather', refreshWeather, 15 * 60 * 1000);
     return;
   }
 
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&current=temperature_2m,weather_code,apparent_temperature,relative_humidity_2m,wind_speed_10m,is_day`;
 
   try {
-    const res = await fetch(url, { method: 'GET' });
-    if (!res.ok) {
-      throw new Error(`Weather HTTP ${res.status}`);
-    }
-    const data = await res.json();
+    const data = await fetchWeatherJson(url);
     const current = data && data.current ? data.current : null;
-    const tempC = current && typeof current.temperature_2m === 'number' ? current.temperature_2m : null;
-    const code = current && typeof current.weather_code === 'number' ? current.weather_code : null;
-    const mapped = mapWeatherCode(code);
+    const tempC = finiteOrNull(current && current.temperature_2m);
+    const code = finiteOrNull(current && current.weather_code);
+    const feelsLikeC = finiteOrNull(current && current.apparent_temperature);
+    const humidity = finiteOrNull(current && current.relative_humidity_2m);
+    const windKmh = finiteOrNull(current && current.wind_speed_10m);
+    const isDay = typeof (current && current.is_day) === 'number'
+      ? current.is_day === 1
+      : s.weatherIsDay !== false;
+    const mapped = mapWeatherCode(code, isDay);
 
     lastWeather = {
       configured: true,
       city,
       tempC: tempC !== null ? Math.round(tempC) : null,
+      feelsLikeC: feelsLikeC !== null ? Math.round(feelsLikeC) : null,
+      humidity: humidity !== null ? Math.round(humidity) : null,
+      windKmh: windKmh !== null ? Math.round(windKmh) : null,
+      isDay,
       label: mapped.label,
       icon: mapped.icon,
       offline: false
@@ -820,7 +1086,8 @@ async function refreshWeather() {
     lastWeather = {
       ...lastWeather,
       configured: true,
-      city,
+      city: city || lastWeather.city,
+      isDay: typeof lastWeather.isDay === 'boolean' ? lastWeather.isDay : (s.weatherIsDay !== false),
       offline: true
     };
   }
@@ -833,7 +1100,7 @@ async function refreshWeather() {
 
 function mediaSignature(m) {
   return JSON.stringify([
-    m.status, m.title, m.artist, m.app, m.position, m.duration, m.isPlaying
+    m.status, m.title, m.artist, m.app, m.position, m.duration, m.isPlaying, m.thumb || ''
   ]);
 }
 
@@ -847,11 +1114,7 @@ function sendMediaToRenderer() {
 
 function scheduleMedia(delayMs) {
   if (!isWindowVisible) return;
-  if (isExpandedState && activeTab !== 'music') {
-    disarm('media');
-    return;
-  }
-  const baseDelay = (isExpandedState && activeTab === 'music') ? 1000 : 2000;
+  const baseDelay = isExpandedState ? 1000 : 2000;
   arm('media', pollMedia, delayMs === undefined ? Math.max(baseDelay, mediaBackoffMs) : delayMs);
 }
 
@@ -958,6 +1221,25 @@ async function pollAudio() {
   }
 }
 
+async function pollMic() {
+  if (micPolling) return lastMic;
+  micPolling = true;
+  try {
+    const res = await workers.request('audio', { action: 'mic', command: 'get' });
+    if (res && typeof res.status === 'string') {
+      lastMic = normalizeMicPayload(res);
+      sendToRenderer('mic', lastMic);
+    }
+  } catch (err) {
+    logger.log('warn', `Mic poll failed: ${err.message}`);
+  } finally {
+    micPolling = false;
+    if (isWindowVisible && isExpandedState) {
+      arm('mic', pollMic, 3000);
+    }
+  }
+}
+
 async function pollSystem() {
   if (systemPolling) return lastQuick;
   systemPolling = true;
@@ -997,6 +1279,7 @@ app.whenReady().then(() => {
   workers.startAll();
   createWindow();
   createTray();
+  createCaptureWindow();
   setupDisplayEvents();
 
   if (app.isPackaged) {
@@ -1030,7 +1313,9 @@ app.whenReady().then(() => {
     });
   }
 
-  registerHotkey(settingsStore.get().hotkey);
+  const settings = settingsStore.get();
+  registerHotkey(settings.hotkey);
+  registerMicHotkey(settings.micHotkey);
 
   const startedHidden = process.argv.includes('--hidden');
   logger.log('info', `Island started. Packaged=${app.isPackaged} Hidden=${startedHidden}`);

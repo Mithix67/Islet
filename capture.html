@@ -1,0 +1,33 @@
+<!doctype html>
+<html>
+  <head><meta charset="utf-8"><title>Island audio capture</title></head>
+  <body>
+    <script>
+      (async () => {
+        try {
+          const stream = await window.capture.getStream();
+          if (stream.getVideoTracks().length) {
+            stream.getVideoTracks().forEach((t) => t.stop());
+          }
+          const audioTrack = stream.getAudioTracks()[0];
+          if (!audioTrack) return;
+          const ctx = new AudioContext();
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          analyser.smoothingTimeConstant = 0.8;
+          source.connect(analyser);
+          const data = new Uint8Array(analyser.frequencyBinCount);
+          const loop = () => {
+            analyser.getByteFrequencyData(data);
+            window.capture.sendData(Array.from(data));
+            requestAnimationFrame(loop);
+          };
+          loop();
+        } catch (e) {
+          // Fall back to simulated animation in the main window.
+        }
+      })();
+    </script>
+  </body>
+</html>
