@@ -15,6 +15,7 @@ $thumbCs = Join-Path $PSScriptRoot 'thumb.cs'
 $thumbRefs = @(
   "$env:windir\Microsoft.NET\Framework\v4.0.30319\System.Runtime.WindowsRuntime.dll",
   "$env:windir\Microsoft.NET\assembly\GAC_MSIL\System.Runtime.WindowsRuntime\v4.0_4.0.0.0__b77a5c561934e089\System.Runtime.WindowsRuntime.dll",
+  (Get-ChildItem "$env:windir\Microsoft.NET\assembly\GAC_MSIL\System.Runtime.InteropServices.WindowsRuntime" -Recurse -Filter *.dll -ErrorAction SilentlyContinue | Select-Object -First 1).FullName,
   "$env:windir\System32\WinMetadata\Windows.Foundation.winmd",
   "$env:windir\System32\WinMetadata\Windows.Media.winmd",
   "$env:windir\System32\WinMetadata\Windows.Storage.winmd"

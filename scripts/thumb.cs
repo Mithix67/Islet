@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Windows.Foundation;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 
