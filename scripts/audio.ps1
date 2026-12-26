@@ -1,5 +1,7 @@
 param(
-  [switch]$Worker
+  [switch]$Worker,
+  [string]$Command,
+  [string]$MicValue
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,6 +25,15 @@ namespace IslandAudioNative
         public int volume { get; set; }
         public bool muted { get; set; }
         public bool isDefault { get; set; }
+    }
+
+    public class MicInfo
+    {
+        public string status { get; set; }
+        public bool muted { get; set; }
+        public int level { get; set; }
+        public string name { get; set; }
+        public string id { get; set; }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -118,8 +129,11 @@ namespace IslandAudioNative
     public static class Native
     {
         private const int DEVICE_STATE_ACTIVE = 0x1;
-        private const int eRender = 0;
+        private const int eConsole = 0;
         private const int eMultimedia = 1;
+        private const int eCommunications = 2;
+        private const int eRender = 0;
+        private const int eCapture = 1;
         private const int CLSCTX_ALL = 23;
         private const int STGM_READ = 0;
         private const int VT_LPWSTR = 31;
@@ -266,6 +280,137 @@ namespace IslandAudioNative
             int hrComms = cfg.SetDefaultEndpoint(deviceId, 2);
             return hrConsole >= 0 && hrMultimedia >= 0 && hrComms >= 0;
         }
+
+        public static string GetDefaultCaptureId()
+        {
+            IMMDevice dev;
+            int hr = GetEnumerator().GetDefaultAudioEndpoint(eCapture, eCommunications, out dev);
+            if (hr < 0 || dev == null) return "";
+            return GetDeviceId(dev);
+        }
+
+        private static IMMDevice GetCaptureDeviceOrFirst()
+        {
+            IMMDevice dev;
+            int hr = GetEnumerator().GetDefaultAudioEndpoint(eCapture, eCommunications, out dev);
+            if (hr >= 0 && dev != null) return dev;
+
+            IMMDeviceCollection collection;
+            if (GetEnumerator().EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE, out collection) < 0 || collection == null)
+                return null;
+
+            uint count;
+            if (collection.GetCount(out count) < 0 || count == 0) return null;
+
+            IMMDevice first = null;
+            if (collection.Item(0, out first) < 0) first = null;
+            try { collection.Dispose(); } catch { }
+            return first;
+        }
+
+        public static MicInfo GetMicState()
+        {
+            IMMDevice dev = GetCaptureDeviceOrFirst();
+            if (dev == null)
+            {
+                return new MicInfo { status = "unavailable", muted = false, level = 0, name = "", id = "" };
+            }
+
+            string id = GetDeviceId(dev);
+            string name = GetDeviceName(dev, "Microphone");
+            int level = 0;
+            bool muted = false;
+            IAudioEndpointVolume vol = GetVolumeInterface(dev);
+            if (vol != null)
+            {
+                float f;
+                if (vol.GetMasterVolumeLevelScalar(out f) >= 0)
+                {
+                    level = (int)Math.Round(f * 100.0);
+                    if (level < 0) level = 0;
+                    if (level > 100) level = 100;
+                }
+                bool m;
+                if (vol.GetMute(out m) >= 0) muted = m;
+            }
+            return new MicInfo { status = "ok", muted = muted, level = level, name = name, id = id };
+        }
+
+        public static List<AudioDeviceInfo> ListMics()
+        {
+            var result = new List<AudioDeviceInfo>();
+            IMMDeviceCollection collection;
+            int hr = GetEnumerator().EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE, out collection);
+            if (hr < 0 || collection == null) return result;
+
+            string defaultId = GetDefaultCaptureId();
+            uint count;
+            hr = collection.GetCount(out count);
+            if (hr < 0) return result;
+
+            for (uint i = 0; i < count; i++)
+            {
+                IMMDevice dev;
+                hr = collection.Item(i, out dev);
+                if (hr < 0 || dev == null) continue;
+                string id = GetDeviceId(dev);
+                string name = GetDeviceName(dev, "Microphone " + (i + 1));
+                int level = 0;
+                bool muted = false;
+                IAudioEndpointVolume vol = GetVolumeInterface(dev);
+                if (vol != null)
+                {
+                    float f;
+                    if (vol.GetMasterVolumeLevelScalar(out f) >= 0)
+                    {
+                        level = (int)Math.Round(f * 100.0);
+                        if (level < 0) level = 0;
+                        if (level > 100) level = 100;
+                    }
+                    bool m;
+                    if (vol.GetMute(out m) >= 0) muted = m;
+                }
+                result.Add(new AudioDeviceInfo
+                {
+                    id = id,
+                    name = name,
+                    volume = level,
+                    muted = muted,
+                    isDefault = string.Equals(id, defaultId, StringComparison.OrdinalIgnoreCase)
+                });
+            }
+            return result;
+        }
+
+        public static bool SetMicMute(bool muted, string deviceId)
+        {
+            IMMDevice dev;
+            int hr;
+            if (string.IsNullOrEmpty(deviceId))
+            {
+dev = GetCaptureDeviceOrFirst();
+                if (dev == null) return false;
+            }
+            else
+            {
+                hr = GetEnumerator().GetDevice(deviceId, out dev);
+            }
+            if (hr < 0 || dev == null) return false;
+            IAudioEndpointVolume vol = GetVolumeInterface(dev);
+            if (vol == null) return false;
+            return vol.SetMute(muted, IntPtr.Zero) >= 0;
+        }
+
+        public static bool SetDefaultMic(string deviceId)
+        {
+            IMMDevice dev;
+            int hr = GetEnumerator().GetDevice(deviceId, out dev);
+            if (hr < 0 || dev == null) return false;
+            IPolicyConfig cfg = (IPolicyConfig)(new CPolicyConfigClient());
+            int hrComms = cfg.SetDefaultEndpoint(deviceId, eCommunications);
+            int hrConsole = cfg.SetDefaultEndpoint(deviceId, eConsole);
+            return hrComms >= 0 && hrConsole >= 0;
+        }
     }
 }
 '@
@@ -278,12 +423,103 @@ try {
   # Worker stays alive and reports this error for each request.
 }
 
+function Convert-MicInfo($mic) {
+  return [ordered]@{
+    status = [string]$mic.status
+    muted  = [bool]$mic.muted
+    level  = [int]$mic.level
+    name   = [string]$mic.name
+  }
+}
+
+function Convert-ToBool($value) {
+  if ($value -is [bool]) { return $value }
+  $s = ([string]$value).Trim().ToLowerInvariant()
+  return ($s -eq 'true' -or $s -eq '1' -or $s -eq 'yes')
+}
+
+function Invoke-MicRequest($req) {
+  $fallback = [ordered]@{ status = 'unavailable'; muted = $false; level = 0; name = '' }
+  if (-not $loaded) {
+    $fallback.status = 'error'
+    $fallback.message = 'Failed to load Core Audio helper'
+    return $fallback
+  }
+  try {
+    $cmd = if ($req.command) { ([string]$req.command).ToLowerInvariant() } else { 'get' }
+    $deviceId = if ($req.deviceId) { [string]$req.deviceId } else { '' }
+    $rawValue = $null
+    if ($null -ne $req.value) { $rawValue = $req.value }
+    elseif ($null -ne $req.muted) { $rawValue = $req.muted }
+
+    switch ($cmd) {
+      'get' {
+        return (Convert-MicInfo ([IslandAudioNative.Native]::GetMicState()))
+      }
+      'list' {
+        $devices = @([IslandAudioNative.Native]::ListMics())
+        $state = Convert-MicInfo ([IslandAudioNative.Native]::GetMicState())
+        return [ordered]@{
+          status    = $state.status
+          muted     = $state.muted
+          level     = $state.level
+          name      = $state.name
+          defaultId = [string][IslandAudioNative.Native]::GetDefaultCaptureId()
+          devices   = $devices
+        }
+      }
+      'set-mute' {
+        if ($null -eq $rawValue) {
+          $fallback.status = 'error'
+          $fallback.message = 'Invalid mute value'
+          return $fallback
+        }
+        $muted = Convert-ToBool $rawValue
+        if (-not [IslandAudioNative.Native]::SetMicMute($muted, $deviceId)) {
+          $state = Convert-MicInfo ([IslandAudioNative.Native]::GetMicState())
+          if ($state.status -ne 'ok') { return $state }
+          $state.status = 'error'
+          $state.message = 'Failed to set microphone mute'
+          return $state
+        }
+        return (Convert-MicInfo ([IslandAudioNative.Native]::GetMicState()))
+      }
+      'set-default' {
+        if ([string]::IsNullOrWhiteSpace($deviceId)) {
+          $fallback.status = 'error'
+          $fallback.message = 'Invalid microphone device'
+          return $fallback
+        }
+        if (-not [IslandAudioNative.Native]::SetDefaultMic($deviceId)) {
+          $state = Convert-MicInfo ([IslandAudioNative.Native]::GetMicState())
+          $state.status = 'error'
+          $state.message = 'Failed to set default microphone'
+          return $state
+        }
+        return (Convert-MicInfo ([IslandAudioNative.Native]::GetMicState()))
+      }
+      default {
+        $fallback.status = 'error'
+        $fallback.message = 'Unknown mic command'
+        return $fallback
+      }
+    }
+  } catch {
+    $fallback.status = 'error'
+    $fallback.message = 'Mic operation failed'
+    return $fallback
+  }
+}
+
 function Invoke-AudioRequest($req) {
   if (-not $loaded) {
     return [ordered]@{ status = 'error'; message = 'Failed to load Core Audio helper' }
   }
   try {
     $action = if ($req.action) { ([string]$req.action).ToLowerInvariant() } else { 'list' }
+    if ($action -eq 'mic') {
+      return (Invoke-MicRequest $req)
+    }
     $deviceId = if ($req.deviceId) { [string]$req.deviceId } else { '' }
 
     switch ($action) {
@@ -350,10 +586,17 @@ if ($Worker) {
     } catch {
       $res = [ordered]@{ status = 'error'; message = 'Invalid request' }
     }
-    $out = [ordered]@{ id = $id }
+    $out = [ordered]@{}
     foreach ($key in $res.Keys) { $out[$key] = $res[$key] }
+    $out['id'] = $id
     Write-Response $out
   }
 } else {
-  Write-Response (Invoke-AudioRequest @{ action = 'list' })
+  if ($Command) {
+    $micReq = @{ command = $Command }
+    if ($null -ne $MicValue) { $micReq['value'] = $MicValue }
+    Write-Response (Invoke-MicRequest $micReq)
+  } else {
+    Write-Response (Invoke-AudioRequest @{ action = 'list' })
+  }
 }
