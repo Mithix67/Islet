@@ -822,6 +822,8 @@
   let visualizerRaf = null;
   let visualizerNodes = [];
   let liveBands = null;
+  let levelSmoothed = 0;
+  let levelSource = 'simulated';
   let lastGlowIntensity = 0;
   const GLOW_COLORS = {
     scales: '#7ea6ff',
@@ -961,19 +963,24 @@
     const t = now / 1000;
     const amp = playing ? 1 : 0.08;
     const live = Array.isArray(liveBands) && liveBands.length > 0;
+    const levelLive = levelSource === 'live' ? levelSmoothed : 0;
     const bandAt = (i) => (live ? (liveBands[i % liveBands.length] || 0) : 0);
     for (const n of visualizerNodes) {
       if (n.type === 'circle') {
-        const wave = live ? bandAt(n.col * 10 + n.row) / 255 : Math.sin(t * 2 + n.col * 0.4 + n.row * 0.3);
+        const wave = levelLive > 0
+          ? levelLive * (0.6 + 0.4 * Math.sin(t * 2 + n.col * 0.4 + n.row * 0.3))
+          : (live ? bandAt(n.col * 10 + n.row) / 255 : Math.sin(t * 2 + n.col * 0.4 + n.row * 0.3));
         n.el.setAttribute('r', String((0.4 + Math.max(0, wave) * 0.8) * amp + 0.3));
         n.el.setAttribute('opacity', String(0.25 + Math.max(0, wave) * 0.75 * amp + 0.1));
       } else if (n.type === 'bar') {
-        const wave = live ? bandAt(n.i) / 255 : Math.sin(t * 3 + n.i * 0.5);
+        const wave = levelLive > 0
+          ? levelLive * (0.5 + 0.5 * Math.sin(t * 3 + n.i * 0.5))
+          : (live ? bandAt(n.i) / 255 : Math.sin(t * 3 + n.i * 0.5));
         const h = (0.2 + Math.max(0, wave) * 0.8) * amp * 50;
         n.el.setAttribute('height', String(Math.max(2, h)));
         n.el.setAttribute('y', String(60 - Math.max(2, h)));
       } else if (n.type === 'wave') {
-        const avg = live ? liveBands.reduce((a, b) => a + b, 0) / (liveBands.length * 255) : 0;
+        const avg = levelLive > 0 ? levelLive : (live ? liveBands.reduce((a, b) => a + b, 0) / (liveBands.length * 255) : 0);
         let d = '';
         for (let x = 0; x <= 100; x += 4) {
           const y = 30 + Math.sin((x / 100) * Math.PI * 4 + t * 3) * 12 * (0.2 + avg * 0.8) * amp;
@@ -981,7 +988,9 @@
         }
         n.el.setAttribute('d', d);
       } else if (n.type === 'dot') {
-        const wave = live ? bandAt(n.i) / 255 : Math.sin(t * 4 + n.i * 0.6);
+        const wave = levelLive > 0
+          ? levelLive * (0.7 + 0.3 * Math.sin(t * 4 + n.i * 0.6))
+          : (live ? bandAt(n.i) / 255 : Math.sin(t * 4 + n.i * 0.6));
         n.el.setAttribute('opacity', String(0.2 + Math.max(0, wave) * 0.8 * amp + 0.1));
         n.el.setAttribute('r', String((0.4 + Math.max(0, wave) * 0.8) * amp + 1));
       }
@@ -994,7 +1003,7 @@
       }
     }
     const level = animateCompactVisualizer(t, amp);
-    updateBorderGlow(level, playing);
+    updateBorderGlow(levelSource === 'live' ? levelSmoothed : 0, playing);
   }
 
   function startVisualizerLoop() {
@@ -1942,6 +1951,18 @@
       const src2 = document.getElementById('visualizerSource2');
       if (src) src.textContent = 'Live audio';
       if (src2) src2.textContent = 'Live audio';
+    });
+
+    api.onAudioLevel((payload) => {
+      if (!payload || typeof payload !== 'object') return;
+      const target = Math.min(1, Math.max(0, Number(payload.level) || 0));
+      const attack = target > levelSmoothed ? 0.5 : 0.08;
+      levelSmoothed += (target - levelSmoothed) * attack;
+      if (payload.source === 'live') levelSource = 'live';
+      const src = document.getElementById('visualizerSource');
+      const src2 = document.getElementById('visualizerSource2');
+      if (src) src.textContent = levelSource === 'live' ? 'Live level' : 'Simulated';
+      if (src2) src2.textContent = levelSource === 'live' ? 'Live level' : 'Simulated';
     });
 
     api.onAudio((payload) => {

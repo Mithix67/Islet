@@ -107,6 +107,14 @@ namespace IslandAudioNative
         int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
     }
 
+    [ComImport, Guid("803FC6A1-4229-45B6-9842-964210F9B4A0"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAudioMeterInformation
+    {
+        int GetPeakValue(out float pfPeakLevel);
+        int GetQueryValues(out uint pdwPeakValue, out float pfPeakLevel);
+        int ResetPeakValues();
+    }
+
     [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")]
     public class CPolicyConfigClient { }
 
@@ -139,6 +147,7 @@ namespace IslandAudioNative
         private const int VT_LPWSTR = 31;
 
         private static readonly Guid IID_IAudioEndpointVolume = new Guid("5CDF2C82-841E-4546-9722-0CF74078229A");
+        private static readonly Guid IID_IAudioMeterInformation = new Guid("803FC6A1-4229-45B6-9842-964210F9B4A0");
         private static readonly Guid IID_IPropertyStore = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
         private static readonly PROPERTYKEY PKEY_Device_FriendlyName = new PROPERTYKEY
         {
@@ -192,6 +201,36 @@ namespace IslandAudioNative
             int hr = device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out obj);
             if (hr < 0 || obj == null) return null;
             return (IAudioEndpointVolume)obj;
+        }
+
+        private static IAudioMeterInformation GetMeterInterface(IMMDevice device)
+        {
+            object obj;
+            Guid iid = IID_IAudioMeterInformation;
+            int hr = device.Activate(ref iid, CLSCTX_ALL, IntPtr.Zero, out obj);
+            if (hr < 0 || obj == null) return null;
+            return (IAudioMeterInformation)obj;
+        }
+
+        public static float GetPeak()
+        {
+            try
+            {
+                IMMDevice dev;
+                int hr = GetEnumerator().GetDefaultAudioEndpoint(eRender, eMultimedia, out dev);
+                if (hr < 0 || dev == null) return 0f;
+                IAudioMeterInformation meter = GetMeterInterface(dev);
+                if (meter == null) return 0f;
+                float peak;
+                if (meter.GetPeakValue(out peak) < 0) return 0f;
+                if (peak < 0f) return 0f;
+                if (peak > 1f) return 1f;
+                return peak;
+            }
+            catch
+            {
+                return 0f;
+            }
         }
 
         public static string GetDefaultId()
@@ -519,6 +558,14 @@ function Invoke-AudioRequest($req) {
     $action = if ($req.action) { ([string]$req.action).ToLowerInvariant() } else { 'list' }
     if ($action -eq 'mic') {
       return (Invoke-MicRequest $req)
+    }
+    if ($action -eq 'peak') {
+      try {
+        $level = [IslandAudioNative.Native]::GetPeak()
+        return [ordered]@{ status = 'ok'; level = [math]::Round([double]$level, 4) }
+      } catch {
+        return [ordered]@{ status = 'ok'; level = 0 }
+      }
     }
     $deviceId = if ($req.deviceId) { [string]$req.deviceId } else { '' }
 

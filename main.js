@@ -59,6 +59,7 @@ let captureWindow = null;
 const pollTimers = Object.create(null);
 let mediaBackoffMs = 1000;
 let mediaPolling = false;
+let peakTimer = null;
 let audioPolling = false;
 let systemPolling = false;
 let micPolling = false;
@@ -843,6 +844,7 @@ function startAllPolling() {
   arm('weather', refreshWeather, 15 * 60 * 1000);
   scheduleAudioRefresh();
   reconfigurePolls();
+  if (!peakTimer) peakTimer = setInterval(pollPeak, 70);
 }
 
 function stopAllPolling() {
@@ -857,6 +859,10 @@ function stopAllPolling() {
   systemPolling = false;
   micPolling = false;
   mediaBackoffMs = 1000;
+  if (peakTimer) {
+    clearInterval(peakTimer);
+    peakTimer = null;
+  }
 }
 
 // -------------------- STATS / BATTERY / BLUETOOTH --------------------
@@ -1134,6 +1140,18 @@ async function pollMedia() {
     }
   } finally {
     mediaPolling = false;
+  }
+}
+
+async function pollPeak() {
+  if (!isWindowVisible) return;
+  if (!(lastMedia && lastMedia.status === 'ok' && lastMedia.isPlaying)) return;
+  try {
+    const res = await workers.request('audio', { action: 'peak' });
+    const level = res && typeof res.level === 'number' ? clamp(res.level, 0, 1) : 0;
+    sendToRenderer('audio:level', { level, source: 'live' });
+  } catch (err) {
+    sendToRenderer('audio:level', { level: 0, source: 'live' });
   }
 }
 

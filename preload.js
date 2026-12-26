@@ -44,5 +44,6 @@ contextBridge.exposeInMainWorld('island', {
   getVersion: () => ipcRenderer.invoke('app:version'),
   onUpdateStatus: (callback) => on('update:status', callback),
   onVisualizerData: (callback) => on('visualizer:data', callback),
+  onAudioLevel: (callback) => on('audio:level', callback),
   reportError: (message) => ipcRenderer.invoke('renderer:error', String(message))
 });
