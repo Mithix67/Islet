@@ -1,13 +1,8 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, globalShortcut, screen, shell, nativeImage, Notification, dialog, session } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, globalShortcut, screen, shell, nativeImage, Notification, dialog, session, desktopCapturer } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const si = require('systeminformation');
 
-if (typeof session.setDisplayMediaRequestHandler === 'function') {
-  session.setDisplayMediaRequestHandler((_request, callback) => {
-    callback({ audio: 'loopback', video: false });
-  });
-}
 const logger = require('./logger');
 const settingsStore = require('./settings');
 const { createWorkerManager } = require('./workers');
@@ -1281,6 +1276,20 @@ app.whenReady().then(() => {
   workers.startAll();
   createWindow();
   createTray();
+
+  if (session.defaultSession && typeof session.defaultSession.setDisplayMediaRequestHandler === 'function') {
+    session.defaultSession.setDisplayMediaRequestHandler((_request, callback) => {
+      desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 0, height: 0 } }, (error, sources) => {
+        if (error || !sources || sources.length === 0) {
+          callback({ video: false, audio: 'loopback' });
+          return;
+        }
+        callback({ video: sources[0], audio: 'loopback' });
+      });
+    });
+    logger.log('INFO', 'Loopback handler registered: ' + typeof session.defaultSession.setDisplayMediaRequestHandler);
+  }
+
   createCaptureWindow();
   setupDisplayEvents();
 
