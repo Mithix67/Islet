@@ -10,6 +10,20 @@ try {
 } catch {}
 
 Add-Type -AssemblyName System.Runtime.WindowsRuntime | Out-Null
+
+$thumbCs = Join-Path $PSScriptRoot 'thumb.cs'
+$thumbRefs = @(
+  "$env:windir\Microsoft.NET\Framework\v4.0.30319\System.Runtime.WindowsRuntime.dll",
+  "$env:windir\Microsoft.NET\assembly\GAC_MSIL\System.Runtime.WindowsRuntime\v4.0_4.0.0.0__b77a5c561934e089\System.Runtime.WindowsRuntime.dll",
+  "$env:windir\System32\WinMetadata\Windows.Foundation.winmd",
+  "$env:windir\System32\WinMetadata\Windows.Media.winmd",
+  "$env:windir\System32\WinMetadata\Windows.Storage.winmd"
+)
+try {
+  Add-Type -Path $thumbCs -ReferencedAssemblies $thumbRefs -ErrorAction Stop
+} catch {
+  try { [Console]::Error.WriteLine("thumb compile failed: $($_.Exception.Message)") } catch {}
+}
 $asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
   $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
 })[0]
@@ -21,40 +35,11 @@ function Await($WinRtTask, $ResultType) {
   return $netTask.Result
 }
 
-function AwaitAny($WinRtTask) {
-  $arg = $WinRtTask.GetType().GetGenericArguments()[0]
-  $asTask = $asTaskGeneric.MakeGenericMethod($arg)
-  $netTask = $asTask.Invoke($null, @($WinRtTask))
-  $netTask.Wait(-1) | Out-Null
-  return $netTask.Result
-}
-
 $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
 $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSession, Windows.Media.Control, ContentType = WindowsRuntime]
+$null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
 
 $script:thumbCache = @{}
-
-function Get-ThumbnailBase64($mediaProps) {
-  try {
-    $thumb = $mediaProps.Thumbnail
-    if ($null -eq $thumb) { return '' }
-    $size = -1
-    try { $size = [int]$thumb.Size } catch { $size = -1 }
-    if ($size -gt 524288) { return '' }
-    $stream = Await ($thumb.OpenReadAsync()) ([Windows.Storage.Streams.IRandomAccessStreamWithContentType])
-    $reader = New-Object Windows.Storage.Streams.DataReader($stream)
-    $len = [uint32]$stream.Size
-    Await ($reader.LoadAsync($len)) ([uint32]) | Out-Null
-    $bytes = New-Object byte[] $len
-    $reader.ReadBytes($bytes)
-    $mime = $stream.ContentType
-    if ([string]::IsNullOrWhiteSpace($mime)) { $mime = 'image/jpeg' }
-    return "data:$mime;base64,$([Convert]::ToBase64String($bytes))"
-  } catch {
-    try { [Console]::Error.WriteLine("Thumb error: $($_.Exception.Message)") } catch {}
-    return ''
-  }
-}
 
 function Get-MediaState([string]$Command) {
   try {
@@ -73,7 +58,6 @@ function Get-MediaState([string]$Command) {
         'previous' { $null = Await ($session.TrySkipPreviousAsync()) ([bool]) }
         default    { }
       }
-      # Re-read the session after running the command.
       $session = $manager.GetCurrentSession()
       if ($null -eq $session) {
         return [ordered]@{ status = 'none' }
@@ -119,13 +103,18 @@ function Get-MediaState([string]$Command) {
       $appId = ''
     }
 
-    $thumb = ''
+$thumb = ''
     if ($title -or $artist -or $appId) {
       $thumbKey = "$appId|$title|$artist"
       if (-not $script:thumbCache.ContainsKey($thumbKey)) {
-        $script:thumbCache[$thumbKey] = Get-ThumbnailBase64 $mediaProps
+        $thumb = ''
+        if ('ThumbHelper' -as [type]) {
+          try { $thumb = [ThumbHelper]::GetThumbDataUrl($appId, $title, $artist) } catch { $thumb = '' }
+        }
+        $script:thumbCache[$thumbKey] = $thumb
       }
-      $thumb = $script:thumbCache[$thumbKey]
+      $thumb = [string]$script:thumbCache[$thumbKey]
+      if ($script:thumbCache.Count -gt 20) { $script:thumbCache.Clear(); $script:thumbCache[$thumbKey] = $thumb }
     }
 
     return [ordered]@{
