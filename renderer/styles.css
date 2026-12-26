@@ -186,12 +186,16 @@ input, select {
 }
 
 .status-dot {
+  display: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--green);
   box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.12);
   animation: pulseDot 2s ease-in-out infinite;
+}
+.status-dot.show {
+  display: inline-block;
 }
 
 @keyframes pulseDot {

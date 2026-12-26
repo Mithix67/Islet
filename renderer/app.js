@@ -201,6 +201,7 @@
   const micIconOff = document.getElementById('micIconOff');
   const btnMicDevices = document.getElementById('btnMicDevices');
   const micDeviceList = document.getElementById('micDeviceList');
+  const statusDot = document.querySelector('.status-dot');
   const bottomQuickBtn = document.getElementById('bottomQuickBtn');
   const quickAppsBar = document.getElementById('quickAppsBar');
 
@@ -1385,6 +1386,7 @@
     btnMicDevices.title = available ? (m.name || 'Microphone devices') : 'Mic unavailable';
     setStyle(micIconOn, 'display', m.muted ? 'none' : 'block');
     setStyle(micIconOff, 'display', m.muted ? 'block' : 'none');
+    toggleClass(statusDot, 'show', available && !muted);
   }
 
   function closeMicDropdown() {

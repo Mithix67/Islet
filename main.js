@@ -810,7 +810,7 @@ function disarm(name) {
 function reconfigurePolls() {
   if (!isWindowVisible) return;
   scheduleMedia(0);
-  arm('stats', pollStats, isExpandedState ? 3000 : 5000);
+  arm('stats', pollStats, 5000);
 
   if (isExpandedState) {
     arm('mic', pollMic, 3000);
@@ -935,7 +935,7 @@ async function pollStats() {
   }
 
   sendStatsSnapshot();
-  arm('stats', pollStats, isExpandedState ? 3000 : 5000);
+  arm('stats', pollStats, 5000);
 }
 
 async function pollBattery() {
