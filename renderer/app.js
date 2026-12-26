@@ -312,17 +312,13 @@
   let compactCycleTimer = null;
 
   function showCompactTime() {
-    const clock = document.getElementById('clockText');
-    const battery = document.getElementById('compactBattery');
-    if (clock) clock.style.display = '';
-    if (battery) battery.style.display = 'none';
+    const center = document.querySelector('.compact-center');
+    if (center) center.classList.remove('show-battery');
   }
 
   function showCompactBattery() {
-    const clock = document.getElementById('clockText');
-    const battery = document.getElementById('compactBattery');
-    if (clock) clock.style.display = 'none';
-    if (battery) battery.style.display = 'inline-flex';
+    const center = document.querySelector('.compact-center');
+    if (center) center.classList.add('show-battery');
   }
 
   function scheduleCompactCycle(showBattery) {
