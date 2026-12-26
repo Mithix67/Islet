@@ -2023,6 +2023,22 @@
     const btnCheckNow = document.getElementById('btnCheckNow');
     const btnRestartUpdate = document.getElementById('btnRestartUpdate');
 
+    const bindCardEnlarge = (el) => {
+      if (!el) return;
+      let timer = null;
+      el.addEventListener('pointerenter', () => {
+        if (timer) window.clearTimeout(timer);
+        timer = null;
+        el.classList.add('is-hovered');
+      });
+      el.addEventListener('pointerleave', () => {
+        if (timer) window.clearTimeout(timer);
+        timer = window.setTimeout(() => el.classList.remove('is-hovered'), 2000);
+      });
+    };
+    bindCardEnlarge(document.getElementById('heroCard'));
+    bindCardEnlarge(document.querySelector('.music-detail-card'));
+
     function showSettingsPage(page) {
       settingsPage = clamp(page, 1, 2);
       const p1 = document.getElementById('settingsPage1');
